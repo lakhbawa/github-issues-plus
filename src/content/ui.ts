@@ -40,7 +40,7 @@ export const CORE_CSS = `
 .gip-progress-track{flex:1;max-width:240px;height:6px;border-radius:3px;background:var(--bgColor-neutral-muted,rgba(175,184,193,.3));overflow:hidden}
 .gip-progress-fill{height:100%;border-radius:3px;background:var(--bgColor-success-emphasis,#1f883d);transition:width .2s ease}
 .gip-progress[data-complete] .gip-progress-label{color:var(--fgColor-success,#1a7f37);font-weight:600}
-.gip-title-input{width:100%;font:inherit;font-size:inherit;line-height:1.3;padding:2px 8px;border-radius:6px;border:1px solid var(--borderColor-accent-emphasis,#0969da);background:var(--bgColor-default,#fff);color:var(--fgColor-default,#1f2328);outline:none;box-shadow:0 0 0 3px var(--borderColor-accent-muted,rgba(9,105,218,.3))}
+.gip-title-input{box-sizing:border-box;max-width:calc(100vw - 32px);font:inherit;font-size:inherit;line-height:1.3;padding:2px 8px;border-radius:6px;border:1px solid var(--borderColor-accent-emphasis,#0969da);background:var(--bgColor-default,#fff);color:var(--fgColor-default,#1f2328);outline:none;box-shadow:0 0 0 3px var(--borderColor-accent-muted,rgba(9,105,218,.3))}
 [data-gip-title]{cursor:text;border-radius:6px}
 [data-gip-title]:hover{background:var(--bgColor-muted,rgba(175,184,193,.15))}
 [data-gip-title][data-gip-saving]{opacity:.55}

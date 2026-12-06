@@ -43,10 +43,19 @@ function forgetDoc(r: IssueRef, target: EditTarget) {
 
 // ---------- scanning ----------
 function scan() {
-  const current = parseIssueRef(location.pathname);
+  const current = parseIssueRef(location.href);
   if (!current) {
     ref = null;
     return;
+  }
+  // A Projects side panel can switch to another issue without a page load, and React may
+  // reuse the same elements for it, so forget what we worked out for the previous issue.
+  if (ref && issueKey(ref) !== issueKey(current)) {
+    for (const el of document.querySelectorAll<HTMLElement>('[data-gip-target]:not([data-gip-editing]), [data-gip-skip]')) {
+      delete el.dataset.gipTarget;
+      delete el.dataset.gipSkip;
+      delete el.dataset.gipEditable;
+    }
   }
   ref = current;
   injectStyle('gip-core-css', CORE_CSS);
@@ -64,13 +73,22 @@ function scan() {
     }
   }
   if (settings.progressBar) {
-    for (const body of document.querySelectorAll<HTMLElement>('[data-gip-target]')) updateProgress(body);
+    // While a body is open in the editor, the editor owns its progress bar (live counts).
+    for (const body of document.querySelectorAll<HTMLElement>('[data-gip-target]:not([data-gip-editing])')) updateProgress(body);
   }
   if (settings.inlineTitle) {
     const title = queryFirst(SEL.title);
     if (title && title.dataset.gipTitle === undefined) title.dataset.gipTitle = '';
   }
   if (settings.quickEdit) ensureQuickEditButton();
+  if (settings.richComposer) {
+    for (const ta of document.querySelectorAll<HTMLTextAreaElement>(`${SEL.composerTextarea}`)) {
+      if (ta.dataset.gipComposer === undefined) {
+        ta.dataset.gipComposer = 'ready';
+        composerObserver.observe(ta);
+      }
+    }
+  }
 }
 
 let scanTimer = 0;
@@ -193,6 +211,9 @@ function startTitleEdit(el: HTMLElement) {
   input.className = 'gip-title-input gip-root';
   input.value = original;
   input.setAttribute('aria-label', 'Issue title');
+  // GitHub's title area shrinks to fit its content, so once the title is hidden a
+  // `width:100%` input collapses. Keep the width the title had.
+  input.style.width = `${Math.max(el.getBoundingClientRect().width, el.parentElement?.getBoundingClientRect().width ?? 0, 240)}px`;
   const prevDisplay = el.style.display;
   el.style.display = 'none';
   el.after(input);
@@ -281,6 +302,7 @@ function onClick(e: MouseEvent) {
 let hoverTimer = 0;
 let hovered: HTMLElement | null = null;
 function onPointerOver(e: PointerEvent) {
+  if ((e.target as Element | null)?.closest?.('[data-gip-composer="ready"]')) void loadEditor();
   const body = (e.target as Element | null)?.closest?.<HTMLElement>('[data-gip-editable]') ?? null;
   if (body === hovered) return;
   hovered = body;
@@ -295,10 +317,38 @@ function onPointerOver(e: PointerEvent) {
   }, 300);
 }
 
+// ---------- rich new-comment box ----------
+/** Swaps GitHub's comment textarea for the live editor. */
+function enhanceComposer(ta: HTMLTextAreaElement, focus: boolean) {
+  if (!ref || !settings.richComposer || ta.dataset.gipComposer !== 'ready') return;
+  composerObserver.unobserve(ta);
+  ta.dataset.gipComposer = 'loading';
+  loadEditor()
+    .then((m) => m.mountComposer(ta, { focus: focus || document.activeElement === ta }))
+    .catch((err) => {
+      ta.dataset.gipComposer = 'off';
+      toast(friendlyError(err), 'error');
+    });
+}
+
+// Enhance a comment box as soon as it comes near the viewport, so the user never sees the
+// plain textarea swap out under their cursor. Focus is the fallback (e.g. keyboard "r").
+const composerObserver = new IntersectionObserver(
+  (entries) => {
+    for (const e of entries) if (e.isIntersecting) enhanceComposer(e.target as HTMLTextAreaElement, false);
+  },
+  { rootMargin: '300px 0px' },
+);
+
+function onFocusIn(e: FocusEvent) {
+  if (e.target instanceof HTMLTextAreaElement) enhanceComposer(e.target, true);
+}
+
 async function init() {
   settings = await getSettings().catch(() => DEFAULT_SETTINGS);
   window.addEventListener('click', onClick, true);
   window.addEventListener('pointerover', onPointerOver, { passive: true });
+  window.addEventListener('focusin', onFocusIn, true);
   new MutationObserver(scheduleScan).observe(document.body, { childList: true, subtree: true });
   document.addEventListener('turbo:load', scheduleScan);
   window.addEventListener('popstate', scheduleScan);

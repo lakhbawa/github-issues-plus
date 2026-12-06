@@ -50,4 +50,8 @@ export const EDITOR_CSS = `
 .gip-slash-item{display:flex;justify-content:space-between;gap:16px;padding:6px 10px;border-radius:6px;cursor:pointer;color:var(--fgColor-default,#1f2328)}
 .gip-slash-item[aria-selected="true"]{background:var(--bgColor-accent-muted,rgba(84,174,255,.2))}
 .gip-slash-hint{color:var(--fgColor-muted,#57606a);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px}
+.gip-composer{border:1px solid var(--borderColor-default,#d0d7de);border-radius:6px;background:var(--bgColor-default,#fff);color:var(--fgColor-default,#1f2328)}
+.gip-composer:focus-within{border-color:var(--borderColor-accent-emphasis,#0969da);box-shadow:0 0 0 1px var(--borderColor-accent-emphasis,#0969da)}
+.gip-composer-prose{min-height:110px;max-height:60vh;overflow:auto}
+.gip-composer-footer{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px 8px;border-top:1px solid var(--borderColor-muted,#d8dee4)}
 `;

@@ -4,6 +4,7 @@ export interface Settings {
   inlineTitle: boolean;
   quickEdit: boolean;
   viewModeCheckboxes: boolean;
+  richComposer: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -12,6 +13,7 @@ export const DEFAULT_SETTINGS: Settings = {
   inlineTitle: true,
   quickEdit: true,
   viewModeCheckboxes: true,
+  richComposer: true,
 };
 
 export async function getToken(): Promise<string | null> {

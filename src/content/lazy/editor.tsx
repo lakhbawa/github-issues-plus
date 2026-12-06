@@ -5,22 +5,17 @@
 import { render } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { Editor, type Range } from '@tiptap/core';
-import StarterKit from '@tiptap/starter-kit';
-import TaskList from '@tiptap/extension-task-list';
-import TaskItem from '@tiptap/extension-task-item';
-import Image from '@tiptap/extension-image';
-import Placeholder from '@tiptap/extension-placeholder';
-import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table';
-import { Markdown } from 'tiptap-markdown';
 import { issueKey, type IssueRef } from '../../lib/issue-context';
 import { normalizeMarkdown } from '../../lib/markdown/checklist';
 import { friendlyError, rpc, type BodyDoc, type EditTarget } from '../../lib/messaging';
 import { clearDraft, getDraft, setDraft } from '../../lib/storage';
 import { injectStyle, toast, upsertProgress } from '../ui';
 import { targetKey } from '../dom';
-import { GitHubHardBreak, TightTaskLists } from './markdown-fidelity';
-import { ChecklistBoost, countTasks } from './checklist-extension';
+import { countTasks } from './checklist-extension';
 import { EDITOR_CSS } from './editor-css';
+import { buildExtensions, getMarkdown } from './extensions';
+
+export { mountComposer } from './composer';
 
 export interface OpenOptions {
   body: HTMLElement;
@@ -46,10 +41,6 @@ export function openBodyEditor(opts: OpenOptions) {
     delete body.dataset.gipEditing;
   };
   render(<BodyEditor {...opts} close={close} />, host);
-}
-
-function getMarkdown(editor: Editor): string {
-  return (editor.storage as unknown as { markdown: { getMarkdown(): string } }).markdown.getMarkdown();
 }
 
 // ---------- slash menu ----------
@@ -133,33 +124,7 @@ function BodyEditor({ body, ref, target, doc, onSaved, close }: OpenOptions & { 
   useEffect(() => {
     const editor = new Editor({
       element: mountRef.current!,
-      extensions: [
-        StarterKit.configure({
-          heading: { levels: [1, 2, 3, 4, 5, 6] },
-          link: { openOnClick: false, autolink: true },
-          hardBreak: false,
-        }),
-        TaskList,
-        TaskItem.configure({ nested: true }),
-        Image.configure({ inline: true }),
-        Table.configure({ resizable: false }),
-        TableRow,
-        TableHeader,
-        TableCell,
-        Placeholder.configure({ placeholder: "Write something… type '/' for commands, '[] ' for a checklist" }),
-        Markdown.configure({
-          html: true,
-          tightLists: true,
-          bulletListMarker: '-',
-          linkify: false,
-          breaks: true,
-          transformPastedText: true,
-          transformCopiedText: true,
-        }),
-        ChecklistBoost,
-        GitHubHardBreak,
-        TightTaskLists,
-      ],
+      extensions: buildExtensions("Write something… type '/' for commands, '[] ' for a checklist"),
       content: doc.body,
       autofocus: 'end',
       editorProps: {

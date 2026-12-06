@@ -108,6 +108,7 @@ export const ChecklistBoost = Extension.create({
         props: {
           decorations(state) {
             const decos: Decoration[] = [];
+            let n = 0;
             state.doc.descendants((node: PMNode, pos: number, parent: PMNode | null) => {
               if (node.type.name !== 'taskList') return true;
               if (parent?.type.name === 'taskItem') return false; // only outermost lists
@@ -131,7 +132,8 @@ export const ChecklistBoost = Extension.create({
                     view.focus();
                   });
                   return btn;
-                }, { side: -1, key: `add-${pos}`, ignoreSelection: true }),
+                }, // A position-free key lets ProseMirror keep the same button while text before it changes.
+                { side: -1, key: `add-${n++}`, ignoreSelection: true }),
               );
               return false;
             });
