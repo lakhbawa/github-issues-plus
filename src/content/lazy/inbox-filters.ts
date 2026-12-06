@@ -4,6 +4,7 @@
  * them. This bar puts the useful ones in one place, combinable:
  *   about you:  For me · Assigned · Review requested · Mentioned · Participating · Created by me
  *   refine:     type (Issues & PRs / CI / Security) · repository · Unread only · Clear
+ * It replaces GitHub's sidebar (hidden once the bar is in place), including Inbox/Saved/Done.
  * Every chip just rewrites `?query=`, so GitHub does the filtering and bulk actions still work.
  */
 
@@ -75,6 +76,11 @@ export function activeWho(q: InboxQuery): string | null {
 }
 
 export const FILTERS_CSS = `
+body:has(.gip-nf) .js-notifications-container > .d-md-flex.col-md-3,body:has(.gip-nf) .js-notifications-container > .d-md-none{display:none!important}
+body:has(.gip-nf) .js-notifications-container > .col-md-9{flex:1 1 auto;width:100%;max-width:none}
+.gip-nf-links{display:flex;gap:12px;margin-left:auto}
+.gip-nf-links a{color:var(--fgColor-muted,#59636e)}
+.gip-nf-links a:hover{color:var(--fgColor-accent,#0969da)}
 .gip-nf{display:flex;flex-direction:column;gap:8px;margin:0 0 12px;padding:10px 12px;border:1px solid var(--borderColor-default,#d1d9e0);border-radius:6px;background:var(--bgColor-muted,#f6f8fa);font:12px/20px var(--fontStack-sansSerif,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif)}
 .gip-nf-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 .gip-nf-label{min-width:64px;color:var(--fgColor-muted,#59636e);font-weight:600}
@@ -144,6 +150,33 @@ export function ensureFilterBar() {
   const bar = document.createElement('div');
   bar.className = 'gip-nf';
   bar.dataset.query = raw;
+
+  // Folder (replaces the hidden sidebar's Inbox / Saved / Done), plus its settings links
+  const folder = row('Show');
+  const inFolder = q.read === 'saved' || q.read === 'done' ? q.read : 'inbox';
+  const folders: [string, InboxQuery['read'], string][] = [
+    ['Inbox', q.read === 'unread' ? 'unread' : null, 'Notifications you have not marked done'],
+    ['Saved', 'saved', 'Notifications you saved for later'],
+    ['Done', 'done', 'Notifications you marked done'],
+  ];
+  for (const [label, read, title] of folders) {
+    const on = (read === 'saved' || read === 'done' ? read : 'inbox') === inFolder;
+    folder.appendChild(chip(label, { ...q, read }, on, title));
+  }
+  const links = document.createElement('span');
+  links.className = 'gip-nf-links';
+  for (const [label, href] of [
+    ['Notification settings', '/settings/notifications'],
+    ['Subscriptions', '/notifications/subscriptions'],
+    ['Watched repositories', '/watching'],
+  ]) {
+    const a = document.createElement('a');
+    a.href = href;
+    a.textContent = label;
+    links.appendChild(a);
+  }
+  folder.appendChild(links);
+  bar.appendChild(folder);
 
   // About you
   const who = row('About you');
