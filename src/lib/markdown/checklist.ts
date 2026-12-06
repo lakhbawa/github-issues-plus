@@ -80,3 +80,30 @@ export function normalizeMarkdown(md: string): string {
     .replace(/\n{3,}/g, '\n\n')
     .trim();
 }
+
+/**
+ * True when two markdown strings render the same, ignoring syntax choices the visual editor
+ * normalizes: `*`/`+` bullets (written as `-`) and `***`/`___` rules (written as `---`).
+ * Fenced code is compared verbatim. Used only to decide whether to warn that the editor
+ * can't show a body exactly; never to decide what to save.
+ */
+export function sameMarkdownRendering(a: string, b: string): boolean {
+  const canon = (md: string) => {
+    let fence: string | null = null;
+    return normalizeMarkdown(md)
+      .split('\n')
+      .map((line) => {
+        const f = /^\s*(```+|~~~+)/.exec(line);
+        if (f) {
+          if (fence === null) fence = f[1][0];
+          else if (f[1][0] === fence) fence = null;
+          return line;
+        }
+        if (fence !== null) return line;
+        if (/^\s{0,3}([*_])(\s*\1){2,}\s*$/.test(line)) return '---';
+        return line.replace(/^(\s*)[*+](\s+)/, '$1-$2');
+      })
+      .join('\n');
+  };
+  return canon(a) === canon(b);
+}

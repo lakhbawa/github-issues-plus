@@ -115,6 +115,8 @@ async function step(name, fn) {
 }
 const lastPatch = () => state.patches[state.patches.length - 1];
 const mod = process.platform === 'darwin' ? 'Meta' : 'Control';
+// End of document: Ctrl+End on Windows/Linux, ⌘+↓ on macOS (⌘+End does nothing there).
+const docEnd = process.platform === 'darwin' ? 'Meta+ArrowDown' : 'Control+End';
 
 try {
   // The install handler opens the options page by itself; use our own tab.
@@ -160,7 +162,7 @@ try {
 
   await step('"[] " starts a checklist item and Ctrl/⌘+Enter saves', async () => {
     const pm = page.locator('.gip-editor .ProseMirror');
-    await pm.press(`${mod}+End`);
+    await pm.press(docEnd);
     await page.keyboard.press('Enter');
     await page.keyboard.press('Enter'); // leave the list
     await page.keyboard.type('Notes:');
@@ -179,7 +181,7 @@ try {
     await comment1.click();
     const pm = page.locator('.gip-editor .ProseMirror');
     await pm.waitFor({ timeout: 5000 });
-    await pm.press(`${mod}+End`);
+    await pm.press(docEnd);
     await page.keyboard.press('Enter');
     await page.keyboard.type('/check');
     await page.locator('.gip-slash-item[aria-selected="true"]', { hasText: 'Checklist' }).waitFor({ timeout: 2000 });

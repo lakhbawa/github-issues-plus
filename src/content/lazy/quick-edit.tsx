@@ -82,8 +82,20 @@ function QuickEdit({ ref_: ref, pos, anchor }: { ref_: IssueRef; pos: { left: nu
       const t = e.target as Node;
       if (!rootRef.current?.contains(t) && !anchor.contains(t)) closeQuickEdit();
     };
+    // Esc closes only this popover. Catch it on window in the capture phase: the popover lives
+    // outside GitHub's dialogs (e.g. the Projects pane), whose own Esc handlers run first.
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      closeQuickEdit();
+    };
     document.addEventListener('pointerdown', onDown, true);
-    return () => document.removeEventListener('pointerdown', onDown, true);
+    window.addEventListener('keydown', onEsc, true);
+    return () => {
+      document.removeEventListener('pointerdown', onDown, true);
+      window.removeEventListener('keydown', onEsc, true);
+    };
   }, []);
 
   const rows = useMemo<Row[]>(() => {

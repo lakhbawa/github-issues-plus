@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findTasks, linesToChecklistItems, normalizeMarkdown, setTaskChecked, taskProgress } from '../../src/lib/markdown/checklist';
+import { findTasks, linesToChecklistItems, normalizeMarkdown, sameMarkdownRendering, setTaskChecked, taskProgress } from '../../src/lib/markdown/checklist';
 
 const body = [
   '## Plan',
@@ -63,5 +63,21 @@ describe('helpers', () => {
 
   it('normalizes whitespace-only differences', () => {
     expect(normalizeMarkdown('a  \r\n\r\n\r\nb\n')).toBe(normalizeMarkdown('a\n\nb'));
+  });
+});
+
+describe('sameMarkdownRendering', () => {
+  it('treats bullet markers and rule styles as equivalent (Jira-imported bodies)', () => {
+    const jira = '**Jira:** [CK-104](https://x)  \n**Status:** To Do\n\n---\n\n* One\n* Two\n  + nested';
+    const editor = '**Jira:** [CK-104](https://x)\n**Status:** To Do\n\n---\n\n- One\n- Two\n  - nested';
+    expect(sameMarkdownRendering(jira, editor)).toBe(true);
+    expect(sameMarkdownRendering('***', '---')).toBe(true);
+  });
+
+  it('still notices real differences, and leaves code blocks alone', () => {
+    expect(sameMarkdownRendering('* One', '- Two')).toBe(false);
+    expect(sameMarkdownRendering('<details>x</details>', 'x')).toBe(false);
+    expect(sameMarkdownRendering('```\n* a\n```', '```\n- a\n```')).toBe(false);
+    expect(sameMarkdownRendering('**bold**', 'bold')).toBe(false);
   });
 });

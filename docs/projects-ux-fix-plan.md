@@ -16,23 +16,19 @@ renaming) were **not** exercised, to avoid changing real issues.
 | Title input too small | GitHub's title area shrinks to its content; once the title is hidden, `width:100%` collapsed (868px → 456px) | Input keeps the title's measured width (now 896px) |
 | New-comment box has no editor | Not implemented | Rich composer: mirrors GitHub's hidden textarea both ways, so Comment button, uploads, drafts and quote-reply keep working. Toggle in options; "Use plain markdown" per box. Mounts as soon as the box nears the viewport (no focus steal); survives GitHub's Write/Preview tabs |
 
-## Open issues, in priority order
+## Round 2 (done, verified in Edge)
 
-### P1. Escape in Quick edit closes the whole Projects pane
-- **Repro:** open an issue in the pane → ⚡ Quick edit → press Esc. Both the popover and the pane close.
-- **Cause:** the popover doesn't stop Esc propagating; the Projects pane listens for Esc.
-- **Fix:** in `quick-edit.tsx`, handle Esc in a capture-phase keydown on the popover root, then `preventDefault()` + `stopPropagation()` and close only the popover. Add the same guard to the body editor's cancel-confirm path.
-- **Test:** e2e: open the popover inside a fixture with a document-level Esc listener and assert that listener never fires.
+| Item | Result |
+| --- | --- |
+| Esc in Quick edit closed the Projects pane | Capture-phase Esc guard on window; Quick edit is also hidden inside Projects (GitHub's pane sidebar covers it) |
+| False "can't be shown visually" banner on Jira-imported issues | Lossy check ignores `*`/`+` vs `-` bullets and rule styles (`sameMarkdownRendering`); verified gone on #231 |
+| e2e "Esc cancels…" failure | Root cause: Tiptap autofocus is async, so an early Esc went to `<body>`. Editor now focuses synchronously. The e2e also used ⌘+End, which doesn't move on macOS; now ⌘+↓ |
+| Rich composer only after focus | Mounts when the box nears the viewport |
+| Edit box not instant | Frame on click, caret at click point, prefetch on pane open / hover (120 ms) / press, parallel API calls, session-cached permissions, idle preload. Pane description: 770 ms → 37 ms to editable; uncached comment: frame in 2 ms, editable ~570 ms (network) |
+| Native GitHub look | Octicon toolbar, Primer tokens and button sizes, "Update comment" / "Update description", subtle hover with a pencil instead of the "Click to edit" pill |
+| GitHub's own edit entry points | "… → Edit" (description and comments) and the title pencil open our editors |
 
-### P1. False "can't be shown visually" banner on Jira-imported issues
-- **Repro:** open the editor on #231 or #225. The banner appears although nothing is lost.
-- **Cause:** the body uses `* ` bullets and the editor writes `- `. `normalizeMarkdown` treats them as different. (Trailing two-space hard breaks already normalize.)
-- **Fix:** for the *lossy check only*, normalize the leading list markers (`^(\s*)[*+] ` → `$1- `). Keep `dirty` detection strict so untouched bodies are never rewritten.
-- **Test:** roundtrip unit test with the real #231 body shape.
-
-### P2. Existing e2e failure: "Esc cancels without saving when nothing changed"
-- Fails on the original code too (not a regression). The editor stays open after Esc in the fixture.
-- **Investigate:** an Esc keydown reaching `handleKeyDown` while the draft/lossy banner holds focus, or `cancel()` being blocked by `isDirty` from a normalization mismatch in the fixture body.
+## Open issues
 
 ### P3. Untested write paths (need a sandbox issue)
 Not run against real data: view-mode checkbox ticking, saving description/comment, title rename, Ctrl/⌘+Enter posting from the rich composer, image paste/drop forwarding to GitHub's uploader. Suggested approach: create a throwaway issue in `castkro` (or a scratch repo), then run each path once in Edge.

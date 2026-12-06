@@ -20,11 +20,26 @@ let ref: IssueRef | null = null;
 // ---------- lazy chunks ----------
 let editorMod: Promise<EditorModule> | null = null;
 let quickMod: Promise<QuickEditModule> | null = null;
-const loadEditor = () => (editorMod ??= import(/* @vite-ignore */ chrome.runtime.getURL('lazy/editor.js')));
+let editorReady: EditorModule | null = null; // set once loaded, so a click can open synchronously
+const loadEditor = () =>
+  (editorMod ??= import(/* @vite-ignore */ chrome.runtime.getURL('lazy/editor.js')).then((m: EditorModule) => (editorReady = m)));
+
+/** Loads the editor code when the browser is idle, on issue pages only, so the first click is instant. */
+let preloadQueued = false;
+function preloadEditorWhenIdle() {
+  if (preloadQueued) return;
+  preloadQueued = true;
+  const run = () => void loadEditor().catch(() => (preloadQueued = false));
+  if ('requestIdleCallback' in window) requestIdleCallback(run, { timeout: 4000 });
+  else setTimeout(run, 1500);
+}
+
+const onProjectsPage = () => /^\/(?:users|orgs)\/[^/]+\/projects\//.test(location.pathname);
 const loadQuickEdit = () => (quickMod ??= import(/* @vite-ignore */ chrome.runtime.getURL('lazy/quick-edit.js')));
 
 // ---------- body documents (prefetched on hover, short-lived) ----------
-const DOC_TTL = 20_000;
+// Long enough to cover hover → click; saving re-fetches and checks for conflicts anyway.
+const DOC_TTL = 60_000;
 const docCache = new Map<string, { at: number; p: Promise<BodyDoc> }>();
 
 function getDoc(r: IssueRef, target: EditTarget, fresh = false): Promise<BodyDoc> {
@@ -57,8 +72,13 @@ function scan() {
       delete el.dataset.gipEditable;
     }
   }
+  const changed = !ref || issueKey(ref) !== issueKey(current);
   ref = current;
   injectStyle('gip-core-css', CORE_CSS);
+  if (settings.clickToEdit || settings.richComposer) preloadEditorWhenIdle();
+  // Opening an issue in the Projects pane is an explicit action: fetch its description now,
+  // so clicking into it opens with the markdown already here.
+  if (changed && onProjectsPage() && settings.clickToEdit) getDoc(current, { kind: 'issue' }).catch(() => {});
 
   const fresh = document.querySelectorAll<HTMLElement>(`${SEL.markdownBody}:not([data-gip-target]):not([data-gip-skip])`);
   for (const body of fresh) {
@@ -80,7 +100,9 @@ function scan() {
     const title = queryFirst(SEL.title);
     if (title && title.dataset.gipTitle === undefined) title.dataset.gipTitle = '';
   }
-  if (settings.quickEdit) ensureQuickEditButton();
+  // In Projects, GitHub's own pane sidebar already edits labels, assignees and fields.
+  if (settings.quickEdit && !onProjectsPage()) ensureQuickEditButton();
+  else document.querySelectorAll('.gip-quick-btn').forEach((b) => b.remove());
   if (settings.richComposer) {
     for (const ta of document.querySelectorAll<HTMLTextAreaElement>(`${SEL.composerTextarea}`)) {
       if (ta.dataset.gipComposer === undefined) {
@@ -156,9 +178,15 @@ function onCheckboxClick(e: MouseEvent, cb: HTMLInputElement, body: HTMLElement)
 const INTERACTIVE =
   'a, button, input, textarea, select, summary, label, img, video, audio, clipboard-copy, [role="button"], [role="link"], .zeroclipboard-container';
 
+let tokenKnown = false; // once a token exists we stop asking; a revoked token surfaces as an API error
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === 'local' && 'token' in changes) tokenKnown = !!changes.token.newValue;
+});
+
 async function ensureToken(): Promise<boolean> {
+  if (tokenKnown) return true;
   try {
-    if (await rpc({ type: 'hasToken' })) return true;
+    if (await rpc({ type: 'hasToken' })) return (tokenKnown = true);
   } catch (e) {
     toast(friendlyError(e), 'error');
     return false;
@@ -170,35 +198,52 @@ async function ensureToken(): Promise<boolean> {
   return false;
 }
 
-async function openEditor(body: HTMLElement) {
+/**
+ * Opens the editor straight away: the frame appears on this click (showing the rendered body)
+ * and unlocks as soon as the markdown arrives. Usually the markdown is already prefetched.
+ */
+function openEditor(body: HTMLElement, click?: { x: number; y: number }) {
   const target = decodeTarget(body.dataset.gipTarget);
   if (!ref || !target || body.dataset.gipEditing !== undefined || body.dataset.gipOpening !== undefined) return;
-  if (!(await ensureToken())) return;
   const r = ref;
-  body.dataset.gipOpening = '';
-  body.style.opacity = '0.6';
-  try {
-    const [mod, doc] = await Promise.all([loadEditor(), getDoc(r, target)]);
-    if (!doc.canEdit) {
+  const doc = ensureToken().then((ok) => {
+    if (!ok) throw new NoTokenError();
+    return getDoc(r, target);
+  });
+  const opts = {
+    body,
+    ref: r,
+    target,
+    doc,
+    click,
+    onSaved: () => {
+      forgetDoc(r, target);
+      if (settings.progressBar) updateProgress(body);
+    },
+    onDenied: () => {
       delete body.dataset.gipEditable;
       toast(target.kind === 'issue' ? "You don't have permission to edit this issue." : 'You can only edit your own comments in this repository.', 'info');
-      return;
-    }
-    mod.openBodyEditor({
-      body,
-      ref: r,
-      target,
-      doc,
-      onSaved: () => {
-        forgetDoc(r, target);
-        if (settings.progressBar) updateProgress(body);
-      },
-    });
-  } catch (e) {
-    toast(friendlyError(e), 'error');
-  } finally {
-    delete body.dataset.gipOpening;
-    body.style.opacity = '';
+    },
+  };
+  if (editorReady) {
+    editorReady.openBodyEditor(opts);
+    return;
+  }
+  // First use before the idle preload finished: wait for the code (local, fast).
+  body.dataset.gipOpening = '';
+  loadEditor()
+    .then((m) => m.openBodyEditor(opts))
+    .catch((e) => toast(friendlyError(e), 'error'))
+    .finally(() => delete body.dataset.gipOpening);
+  // Swallow the no-token rejection here; ensureToken already showed the "Connect" toast.
+  doc.catch(() => {});
+}
+
+/** Rejection used when there is no token; `silent` because ensureToken already showed a toast. */
+class NoTokenError extends Error {
+  readonly silent = true;
+  constructor() {
+    super('No GitHub token');
   }
 }
 
@@ -277,10 +322,53 @@ function ensureQuickEditButton() {
 }
 
 // ---------- delegated listeners ----------
+// ---------- taking over GitHub's own edit entry points ----------
+let menuBody: HTMLElement | null = null; // body whose "…" menu is open
+let menuButton: HTMLElement | null = null;
+
+/** GitHub's "…" menu button → the rendered body it belongs to (description or comment). */
+function bodyForMenuButton(btn: Element): HTMLElement | null {
+  if (btn.matches(SEL.commentMenuButton)) {
+    return btn.closest(SEL.commentBox)?.querySelector<HTMLElement>('[data-gip-target]') ?? null;
+  }
+  return btn.closest(SEL.issueBodyContainer.join(','))?.querySelector<HTMLElement>('[data-gip-target="issue"]') ?? null;
+}
+
+/** Handles GitHub's "Edit" menu item and the title pencil. Returns true if it took over. */
+function takeOverGitHubEdit(e: MouseEvent, t: Element): boolean {
+  const menuBtn = t.closest<HTMLElement>(`${SEL.commentMenuButton}, ${SEL.issueMenuButton}`);
+  if (menuBtn) {
+    menuButton = menuBtn;
+    menuBody = bodyForMenuButton(menuBtn);
+    return false; // let GitHub open its menu
+  }
+  const item = t.closest<HTMLElement>('[role="menuitem"]');
+  if (item && menuBody?.isConnected && menuBody.dataset.gipEditable !== undefined && item.textContent?.trim() === 'Edit') {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    const body = menuBody;
+    menuBody = null;
+    menuButton?.click(); // toggles GitHub's menu closed
+    openEditor(body);
+    return true;
+  }
+  if (settings.inlineTitle && t.closest(SEL.titleEditButton)) {
+    const title = queryFirst(SEL.title);
+    if (title?.dataset.gipTitle !== undefined) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      startTitleEdit(title);
+      return true;
+    }
+  }
+  return false;
+}
+
 function onClick(e: MouseEvent) {
   if (!ref || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
   const t = e.target as Element | null;
   if (!t || !(t instanceof Element)) return;
+  if (takeOverGitHubEdit(e, t)) return;
 
   const body = t.closest<HTMLElement>('[data-gip-target]');
   if (body && settings.viewModeCheckboxes && t instanceof HTMLInputElement && t.type === 'checkbox') {
@@ -296,7 +384,7 @@ function onClick(e: MouseEvent) {
   if (!body || body.dataset.gipEditable === undefined || t.closest(INTERACTIVE)) return;
   const sel = window.getSelection();
   if (sel && !sel.isCollapsed && body.contains(sel.anchorNode)) return; // user is selecting text
-  void openEditor(body);
+  openEditor(body, { x: e.clientX, y: e.clientY });
 }
 
 let hoverTimer = 0;
@@ -310,11 +398,19 @@ function onPointerOver(e: PointerEvent) {
   if (!body || !ref) return;
   void loadEditor(); // free: no network beyond the extension's own files
   const r = ref;
-  // Prefetch the markdown if the pointer rests on the body, so the editor opens instantly.
-  hoverTimer = window.setTimeout(() => {
-    const target = decodeTarget(body.dataset.gipTarget);
-    if (target) getDoc(r, target).catch(() => {});
-  }, 300);
+  // Prefetch the markdown once the pointer settles on a body (skips bodies merely passed over).
+  hoverTimer = window.setTimeout(() => prefetch(r, body), 120);
+}
+
+function prefetch(r: IssueRef, body: HTMLElement) {
+  const target = decodeTarget(body.dataset.gipTarget);
+  if (target && tokenKnown) getDoc(r, target).catch(() => {});
+}
+
+/** A press on a body is a click about to happen: start fetching right away. */
+function onPointerDown(e: PointerEvent) {
+  const body = (e.target as Element | null)?.closest?.<HTMLElement>('[data-gip-editable]');
+  if (body && ref && e.button === 0) prefetch(ref, body);
 }
 
 // ---------- rich new-comment box ----------
@@ -349,6 +445,8 @@ async function init() {
   window.addEventListener('click', onClick, true);
   window.addEventListener('pointerover', onPointerOver, { passive: true });
   window.addEventListener('focusin', onFocusIn, true);
+  window.addEventListener('pointerdown', onPointerDown, { capture: true, passive: true });
+  void rpc({ type: 'hasToken' }).then((has) => (tokenKnown = has), () => {});
   new MutationObserver(scheduleScan).observe(document.body, { childList: true, subtree: true });
   document.addEventListener('turbo:load', scheduleScan);
   window.addEventListener('popstate', scheduleScan);

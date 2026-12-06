@@ -16,6 +16,10 @@ export const SEL = {
   markdownBody: '.markdown-body',
   /** React UI: wraps one comment; its test id ends with the comment's GraphQL node id. */
   commentBox: '[data-testid^="comment-viewer-outer-box-"]',
+  /** GitHub's own "…" menus and title pencil, which open our editors instead of GitHub's. */
+  commentMenuButton: '[data-testid="comment-header-hamburger"]',
+  issueMenuButton: '[data-telemetry-action="issues.body.open_actions_menu"]',
+  titleEditButton: '[data-testid="edit-issue-title-button"]',
   /** New-comment box (React UI and classic). */
   composerTextarea: '[data-testid="comment-composer"] textarea, textarea#new_comment_field',
   taskCheckbox: 'input.task-list-item-checkbox, li.task-list-item > input[type="checkbox"], li.task-list-item > p > input[type="checkbox"]',

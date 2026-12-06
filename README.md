@@ -2,7 +2,8 @@
 
 A Chrome extension that makes editing GitHub issues feel like Jira:
 
-- **Click to edit**: click the issue description *or any comment* to edit it in place.
+- **Works in GitHub Projects**: everything below also works in the issue side panel of a Projects board or table.
+- **Click to edit**: click the issue description *or any comment* to edit it in place. The editor opens instantly with the caret where you clicked. GitHub's own **… → Edit** menu item and the title pencil open these inline editors too.
 - **Live-rendered editor**: the markdown is shown formatted while you type. There are no Write/Preview tabs. Typing `## `, `**bold**`, `- ` or three backticks formats the text straight away, and pasted markdown is rendered.
 - **Fast checklists**
   - `[] ` + space starts a checklist. `Enter` adds the next item, and `Enter` on an empty item ends the list.
@@ -12,8 +13,9 @@ A Chrome extension that makes editing GitHub issues feel like Jira:
   - Pasting several lines into a checklist item creates one item per line.
   - Boxes can be ticked **without opening the editor**; each tick saves straight away.
 - **Checklist progress bar**: shows "3 / 7 done" above the description, and above comments with two or more items.
+- **Rich new-comment box**: the "Add a comment" box gets the same live editor and checklists. GitHub's Comment button, uploads and drafts keep working (switch off in options, or per box with *Use plain markdown*).
 - **Inline title editing**: click the title to rename the issue.
-- **Sidebar quick edit**: one keyboard-driven popover for labels, assignees and milestone.
+- **Sidebar quick edit**: one keyboard-driven popover for labels, assignees and milestone (on issue pages; in Projects, GitHub's panel sidebar already covers this).
 
 ## Install (development)
 
@@ -42,12 +44,13 @@ The options page opens on first install. Create a [fine-grained personal access 
 
 ## Page speed
 
-Only `content.js` (~5 KB gzipped, with a build-time budget of 12 KB) loads on GitHub pages, and it makes **no API calls** on page load.
+Only `content.js` (~7 KB gzipped, with a build-time budget of 12 KB) loads on GitHub pages, and it makes **no API calls** on page load. The one exception is opening an issue in a Projects panel, which fetches that description so clicking into it is instant.
 
 - It uses no framework. It runs one debounced `MutationObserver` and a few delegated listeners on `window`.
 - It writes to the DOM only when something changed.
-- The editor (Tiptap/ProseMirror, about 206 KB gzipped) and the quick-edit popover are loaded from the extension's local files the **first time** you hover a body or the Quick edit button.
-- Resting the pointer on a body for 300 ms prefetches its markdown, so the editor opens instantly.
+- The editor (Tiptap/ProseMirror, about 210 KB gzipped) loads from the extension's local files when the browser is idle, and only on issue pages and in Projects panels. The quick-edit popover loads on first hover of its button.
+- Resting the pointer on a body for 120 ms, or pressing on it, prefetches its markdown. Clicking shows the editor frame immediately, and editing unlocks as soon as the markdown arrives (measured in Edge: 37 ms when prefetched).
+- The service worker keeps your login and per-repository write access in session storage, so a restarted worker needs one request, not three.
 
 Measured on a fixture issue with 300 comments (headless Chromium), the extension adds about **2 ms of script** and roughly 5–10 ms of style and layout compared with an empty extension.
 

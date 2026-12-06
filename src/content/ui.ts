@@ -30,10 +30,15 @@ export function toast(message: string, kind: 'info' | 'success' | 'error' = 'inf
   setTimeout(() => el.remove(), kind === 'error' ? 7000 : 3500);
 }
 
+/** Octicon "pencil" (MIT, (c) GitHub Inc.), used as a CSS mask so it takes the theme's text color. */
+const PENCIL_MASK = `url("data:image/svg+xml,${encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path d="M11.013 1.427a1.75 1.75 0 0 1 2.474 0l1.086 1.086a1.75 1.75 0 0 1 0 2.474l-8.61 8.61c-.21.21-.47.364-.756.445l-3.251.93a.75.75 0 0 1-.927-.928l.929-3.25c.081-.286.235-.547.445-.758l8.61-8.61Zm.176 4.823L9.75 4.81l-6.286 6.287a.253.253 0 0 0-.064.108l-.558 1.953 1.953-.558a.253.253 0 0 0 .108-.064Zm1.238-3.763a.25.25 0 0 0-.354 0L10.811 3.75l1.439 1.44 1.263-1.263a.25.25 0 0 0 0-.354Z"/></svg>',
+)}")`;
+
 export const CORE_CSS = `
 [data-gip-editable]{position:relative;border-radius:6px;transition:box-shadow .12s ease,background-color .12s ease;cursor:text}
-[data-gip-editable]:hover{box-shadow:0 0 0 1px var(--borderColor-default,#d0d7de);background-color:var(--bgColor-muted,rgba(175,184,193,.08))}
-[data-gip-editable]:hover::after{content:"\\270E  Click to edit";position:absolute;top:-10px;right:8px;font:500 11px/18px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding:0 6px;border-radius:9px;color:var(--fgColor-muted,#57606a);background:var(--bgColor-default,#fff);box-shadow:0 0 0 1px var(--borderColor-default,#d0d7de);pointer-events:none}
+[data-gip-editable]:hover{background-color:var(--bgColor-muted,#f6f8fa);box-shadow:0 0 0 6px var(--bgColor-muted,#f6f8fa)}
+[data-gip-editable]:hover::after{content:"";display:block;position:absolute;top:0;right:0;width:16px;height:16px;background-color:var(--fgColor-muted,#59636e);-webkit-mask:${PENCIL_MASK} center/16px no-repeat;mask:${PENCIL_MASK} center/16px no-repeat;pointer-events:none}
 [data-gip-editable] a,[data-gip-editable] input,[data-gip-editable] img,[data-gip-editable] summary{cursor:pointer}
 [data-gip-editable][data-gip-editing]{display:none!important}
 .gip-progress{display:flex;align-items:center;gap:8px;margin:0 0 8px;font:12px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--fgColor-muted,#57606a)}

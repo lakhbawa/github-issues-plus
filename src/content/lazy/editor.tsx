@@ -1,12 +1,16 @@
 /**
- * Lazy chunk: the live-rendered body editor. Loaded only when the user hovers or clicks a
- * body, so Tiptap/ProseMirror never weighs on normal page loads.
+ * Lazy chunk: the live-rendered body editor.
+ *
+ * Opening is instant: the editor frame appears on the click, showing a copy of the rendered
+ * body while the markdown loads (usually already prefetched on hover). Editing unlocks the
+ * moment the markdown arrives, with the caret where the user clicked. The rendered copy is
+ * never saved: rebuilding markdown from rendered HTML would quietly change links and mentions.
  */
 import { render } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { Editor, type Range } from '@tiptap/core';
 import { issueKey, type IssueRef } from '../../lib/issue-context';
-import { normalizeMarkdown } from '../../lib/markdown/checklist';
+import { normalizeMarkdown, sameMarkdownRendering } from '../../lib/markdown/checklist';
 import { friendlyError, rpc, type BodyDoc, type EditTarget } from '../../lib/messaging';
 import { clearDraft, getDraft, setDraft } from '../../lib/storage';
 import { injectStyle, toast, upsertProgress } from '../ui';
@@ -14,6 +18,7 @@ import { targetKey } from '../dom';
 import { countTasks } from './checklist-extension';
 import { EDITOR_CSS } from './editor-css';
 import { buildExtensions, getMarkdown } from './extensions';
+import { ICONS, type IconName } from './icons';
 
 export { mountComposer } from './composer';
 
@@ -21,8 +26,13 @@ export interface OpenOptions {
   body: HTMLElement;
   ref: IssueRef;
   target: EditTarget;
-  doc: BodyDoc;
+  /** The markdown, or a promise of it (the editor shows a loading frame until it resolves). */
+  doc: BodyDoc | Promise<BodyDoc>;
+  /** Where the user clicked, in viewport coordinates, to put the caret there. */
+  click?: { x: number; y: number };
   onSaved: () => void;
+  /** Called (after the editor closes) when the user turns out not to have edit rights. */
+  onDenied?: () => void;
 }
 
 const isMac = navigator.platform.toUpperCase().includes('MAC');
@@ -31,16 +41,33 @@ const MOD = isMac ? '⌘' : 'Ctrl';
 export function openBodyEditor(opts: OpenOptions) {
   injectStyle('gip-editor-css', EDITOR_CSS);
   const { body } = opts;
+  if (body.dataset.gipEditing !== undefined) return;
+  // Measure before hiding the body, to map the click onto the editor later.
+  const rect = body.getBoundingClientRect();
+  const clickOffset = opts.click ? { dx: opts.click.x - rect.left, dy: opts.click.y - rect.top } : null;
   const host = document.createElement('div');
   host.className = 'gip-root gip-editor-host';
   body.after(host);
   body.dataset.gipEditing = '';
+  let closed = false;
   const close = () => {
+    if (closed) return;
+    closed = true;
     render(null, host);
     host.remove();
     delete body.dataset.gipEditing;
   };
-  render(<BodyEditor {...opts} close={close} />, host);
+  render(<BodyEditor {...opts} clickOffset={clickOffset} close={close} />, host);
+}
+
+/** The body's own content element: GitHub wraps it in an inner `.markdown-body` now. */
+function contentElement(body: HTMLElement): HTMLElement {
+  const inner = body.firstElementChild;
+  return inner instanceof HTMLElement && inner.matches('.markdown-body') && body.childElementCount === 1 ? inner : body;
+}
+
+function Icon({ name }: { name: IconName }) {
+  return <svg class="gip-icon" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" dangerouslySetInnerHTML={{ __html: ICONS[name] }} />;
 }
 
 // ---------- slash menu ----------
@@ -93,20 +120,33 @@ function detectSlash(editor: Editor): Omit<SlashState, 'index'> | null {
 
 // ---------- component ----------
 type Mode = 'rich' | 'raw';
+const EMPTY: BodyDoc = { body: '', updatedAt: '', canEdit: false };
 
-function BodyEditor({ body, ref, target, doc, onSaved, close }: OpenOptions & { close: () => void }) {
+function BodyEditor({
+  body,
+  ref,
+  target,
+  doc: docOrPromise,
+  clickOffset,
+  onSaved,
+  onDenied,
+  close,
+}: OpenOptions & { clickOffset: { dx: number; dy: number } | null; close: () => void }) {
+  const rootRef = useRef<HTMLDivElement>(null);
   const mountRef = useRef<HTMLDivElement>(null);
+  const shellRef = useRef<HTMLDivElement>(null);
   const rawRef = useRef<HTMLTextAreaElement>(null);
   const editorRef = useRef<Editor | null>(null);
   const baselineRef = useRef<string>('');
   const slashRef = useRef<SlashState | null>(null);
   const draftKey = useMemo(() => `${issueKey(ref)}:${targetKey(target)}`, [ref, target]);
 
-  const [base, setBase] = useState<BodyDoc>(doc);
+  const [loaded, setLoaded] = useState<BodyDoc | null>(docOrPromise instanceof Promise ? null : docOrPromise);
+  const [base, setBase] = useState<BodyDoc>(loaded ?? EMPTY);
   const baseRef = useRef(base);
   baseRef.current = base;
   const [mode, setMode] = useState<Mode>('rich');
-  const [raw, setRaw] = useState(doc.body);
+  const [raw, setRaw] = useState(base.body);
   const [dirty, setDirty] = useState(false);
   const [lossy, setLossy] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -120,15 +160,46 @@ function BodyEditor({ body, ref, target, doc, onSaved, close }: OpenOptions & { 
     setSlash(s);
   };
 
-  // Create the editor once.
+  // While loading: show the rendered body, and take focus so Esc works and GitHub's
+  // single-key shortcuts don't fire while the user waits.
   useEffect(() => {
+    if (loaded) return;
+    if (shellRef.current) shellRef.current.innerHTML = contentElement(body).innerHTML;
+    rootRef.current?.focus({ preventScroll: true });
+    let live = true;
+    Promise.resolve(docOrPromise).then(
+      (d) => {
+        if (!live) return;
+        if (!d.canEdit) {
+          close();
+          onDenied?.();
+          return;
+        }
+        setBase(d);
+        setRaw(d.body);
+        setLoaded(d);
+      },
+      (e) => {
+        if (!live) return;
+        close();
+        if (!(e as { silent?: boolean })?.silent) toast(friendlyError(e), 'error');
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  // Create the editor once the markdown is here.
+  useEffect(() => {
+    if (!loaded) return;
+    const doc = loaded;
     const editor = new Editor({
       element: mountRef.current!,
       extensions: buildExtensions("Write something… type '/' for commands, '[] ' for a checklist"),
       content: doc.body,
-      autofocus: 'end',
       editorProps: {
-        attributes: { class: 'markdown-body gip-prose', 'aria-label': 'Edit body', spellcheck: 'true' },
+        attributes: { class: 'markdown-body gip-prose', 'aria-label': target.kind === 'issue' ? 'Edit description' : 'Edit comment', spellcheck: 'true' },
         handleKeyDown: (_view, e) => {
           // Runs before Tiptap's keymaps (StarterKit maps Mod+Enter to a hard break).
           if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
@@ -176,15 +247,31 @@ function BodyEditor({ body, ref, target, doc, onSaved, close }: OpenOptions & { 
     });
     editorRef.current = editor;
     baselineRef.current = getMarkdown(editor);
-    // If the visual editor can't reproduce the body exactly (raw HTML, unusual syntax),
-    // say so up front and offer the markdown source instead.
-    setLossy(normalizeMarkdown(baselineRef.current) !== normalizeMarkdown(doc.body));
+    // If the visual editor can't reproduce the body (raw HTML, unusual syntax), say so up
+    // front and offer the markdown source instead.
+    setLossy(!sameMarkdownRendering(baselineRef.current, doc.body));
+
+    // Focus now (not on the next frame), with the caret where the user clicked.
+    editor.view.focus();
+    let pos: number | null = null;
+    if (clickOffset) {
+      const r = editor.view.dom.getBoundingClientRect();
+      const cs = getComputedStyle(editor.view.dom);
+      const hit = editor.view.posAtCoords({
+        left: r.left + parseFloat(cs.paddingLeft) + clickOffset.dx,
+        top: r.top + parseFloat(cs.paddingTop) + clickOffset.dy,
+      });
+      pos = hit?.pos ?? null;
+    }
+    if (pos !== null) editor.commands.setTextSelection(pos);
+    else editor.commands.focus('end', { scrollIntoView: false });
+    force((n) => n + 1);
 
     getDraft(draftKey).then((d) => {
       if (d && d.baseUpdatedAt === doc.updatedAt && normalizeMarkdown(d.body) !== normalizeMarkdown(doc.body)) setDraftOffer(d.body);
     });
     return () => editor.destroy();
-  }, []);
+  }, [loaded]);
 
   // ---- drafts ----
   const draftTimer = useRef(0);
@@ -213,7 +300,8 @@ function BodyEditor({ body, ref, target, doc, onSaved, close }: OpenOptions & { 
   }
 
   function toggleMode() {
-    const editor = editorRef.current!;
+    const editor = editorRef.current;
+    if (!editor) return;
     if (mode === 'rich') {
       setRaw(currentMarkdown());
       setMode('raw');
@@ -226,11 +314,11 @@ function BodyEditor({ body, ref, target, doc, onSaved, close }: OpenOptions & { 
     }
   }
 
-  const isDirty = mode === 'raw' ? normalizeMarkdown(raw) !== normalizeMarkdown(base.body) : dirty;
+  const isDirty = !loaded ? false : mode === 'raw' ? normalizeMarkdown(raw) !== normalizeMarkdown(base.body) : dirty;
 
   // ---- save / cancel ----
   async function save(overwrite = false) {
-    if (saving) return;
+    if (saving || !loaded) return;
     const md = currentMarkdown();
     if (!isDirty) {
       await clearDraft(draftKey);
@@ -250,9 +338,10 @@ function BodyEditor({ body, ref, target, doc, onSaved, close }: OpenOptions & { 
       await clearDraft(draftKey);
       try {
         const html = await rpc({ type: 'renderMarkdown', ref, text: saved.body });
-        body.innerHTML = html;
+        const el = contentElement(body);
+        el.innerHTML = html;
         // GitHub's renderer marks task boxes disabled; the user can edit, so enable them.
-        body.querySelectorAll<HTMLInputElement>('input.task-list-item-checkbox').forEach((cb) => (cb.disabled = false));
+        el.querySelectorAll<HTMLInputElement>('input.task-list-item-checkbox').forEach((cb) => (cb.disabled = false));
       } catch {
         toast('Saved. Reload the page to see the formatted result.', 'info');
       }
@@ -285,7 +374,7 @@ function BodyEditor({ body, ref, target, doc, onSaved, close }: OpenOptions & { 
   cancelRef.current = cancel;
 
   function onKeyDown(e: KeyboardEvent) {
-    e.stopPropagation(); // keep GitHub's single-key shortcuts away from the editor
+    e.stopPropagation(); // keep GitHub's single-key shortcuts (and the Projects pane) away
     if (e.defaultPrevented) return; // already handled inside the editor
     if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
       e.preventDefault();
@@ -314,7 +403,8 @@ function BodyEditor({ body, ref, target, doc, onSaved, close }: OpenOptions & { 
   }
 
   const editor = editorRef.current;
-  const active = (name: string, attrs?: Record<string, unknown>) => (editor?.isActive(name, attrs) ? 'gip-tb-btn is-active' : 'gip-tb-btn');
+  const ready = !!loaded && !!editor;
+  const tb = (name: string, attrs?: Record<string, unknown>) => (editor?.isActive(name, attrs) ? 'gip-tb-btn is-active' : 'gip-tb-btn');
   const cmd = (fn: (e: Editor) => void) => (ev: MouseEvent) => {
     ev.preventDefault(); // keep the editor's selection
     if (editor && mode === 'rich') fn(editor);
@@ -326,49 +416,80 @@ function BodyEditor({ body, ref, target, doc, onSaved, close }: OpenOptions & { 
     if (url === '') e.chain().focus().extendMarkRange('link').unsetLink().run();
     else e.chain().focus().extendMarkRange('link').setLink({ href: url }).run();
   };
+  const Btn = (icon: IconName, title: string, cls: string, run: (e: Editor) => void) => (
+    <button type="button" class={cls} title={title} aria-label={title} disabled={!ready || mode !== 'rich'} onMouseDown={cmd(run)}>
+      <Icon name={icon} />
+    </button>
+  );
 
   return (
-    <div class={`gip-editor${saving ? ' is-saving' : ''}`} onKeyDown={onKeyDown}>
+    <div
+      ref={rootRef}
+      tabIndex={-1}
+      class={`gip-editor${saving ? ' is-saving' : ''}${ready ? '' : ' is-loading'}`}
+      onKeyDown={onKeyDown}
+      aria-busy={!ready}
+    >
       <div class="gip-toolbar" role="toolbar" aria-label="Formatting">
-        <button type="button" class={active('heading', { level: 2 })} title="Heading" onMouseDown={cmd((e) => e.chain().focus().toggleHeading({ level: 2 }).run())}>H</button>
-        <button type="button" class={active('bold')} title={`Bold (${MOD}+B)`} onMouseDown={cmd((e) => e.chain().focus().toggleBold().run())}><b>B</b></button>
-        <button type="button" class={active('italic')} title={`Italic (${MOD}+I)`} onMouseDown={cmd((e) => e.chain().focus().toggleItalic().run())}><i>I</i></button>
-        <button type="button" class={active('strike')} title="Strikethrough" onMouseDown={cmd((e) => e.chain().focus().toggleStrike().run())}><s>S</s></button>
-        <button type="button" class={active('code')} title={`Inline code (${MOD}+E)`} onMouseDown={cmd((e) => e.chain().focus().toggleCode().run())}>{'<>'}</button>
-        <button type="button" class={active('link')} title="Link" onMouseDown={cmd(setLink)}>🔗</button>
-        <span class="gip-tb-sep" />
-        <button type="button" class={`${active('taskList')} gip-tb-primary`} title={`Checklist (${MOD}+Shift+9, or type [] )`} onMouseDown={cmd((e) => e.chain().focus().toggleTaskList().run())}>☑ Checklist</button>
-        <button type="button" class={active('bulletList')} title="Bullet list" onMouseDown={cmd((e) => e.chain().focus().toggleBulletList().run())}>• List</button>
-        <button type="button" class={active('orderedList')} title="Numbered list" onMouseDown={cmd((e) => e.chain().focus().toggleOrderedList().run())}>1. List</button>
-        <button type="button" class={active('blockquote')} title="Quote" onMouseDown={cmd((e) => e.chain().focus().toggleBlockquote().run())}>❝</button>
-        <button type="button" class={active('codeBlock')} title="Code block" onMouseDown={cmd((e) => e.chain().focus().toggleCodeBlock().run())}>{'{ }'}</button>
-        <button type="button" class="gip-tb-btn" title="Table" onMouseDown={cmd((e) => e.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run())}>▦</button>
+        <span class="gip-tb-group">
+          {Btn('heading', 'Heading', tb('heading', { level: 2 }), (e) => e.chain().focus().toggleHeading({ level: 2 }).run())}
+          {Btn('bold', `Bold (${MOD}+B)`, tb('bold'), (e) => e.chain().focus().toggleBold().run())}
+          {Btn('italic', `Italic (${MOD}+I)`, tb('italic'), (e) => e.chain().focus().toggleItalic().run())}
+          {Btn('strikethrough', 'Strikethrough', tb('strike'), (e) => e.chain().focus().toggleStrike().run())}
+        </span>
+        <span class="gip-tb-group">
+          {Btn('quote', 'Quote', tb('blockquote'), (e) => e.chain().focus().toggleBlockquote().run())}
+          {Btn('code', `Inline code (${MOD}+E)`, tb('code'), (e) => e.chain().focus().toggleCode().run())}
+          {Btn('code-square', 'Code block', tb('codeBlock'), (e) => e.chain().focus().toggleCodeBlock().run())}
+          {Btn('link', 'Link', tb('link'), setLink)}
+        </span>
+        <span class="gip-tb-group">
+          {Btn('list-unordered', 'Bullet list', tb('bulletList'), (e) => e.chain().focus().toggleBulletList().run())}
+          {Btn('list-ordered', 'Numbered list', tb('orderedList'), (e) => e.chain().focus().toggleOrderedList().run())}
+          {Btn('tasklist', `Checklist (${MOD}+Shift+9, or type [] )`, tb('taskList'), (e) => e.chain().focus().toggleTaskList().run())}
+          {Btn('table', 'Table', 'gip-tb-btn', (e) => e.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run())}
+        </span>
         <span class="gip-tb-spacer" />
-        <button type="button" class={`gip-tb-btn${mode === 'raw' ? ' is-active' : ''}`} title="Edit markdown source" onMouseDown={(e) => { e.preventDefault(); toggleMode(); }}>{'</>'}</button>
+        <button
+          type="button"
+          class={`gip-tb-btn${mode === 'raw' ? ' is-active' : ''}`}
+          title="Edit markdown source"
+          aria-label="Edit markdown source"
+          aria-pressed={mode === 'raw'}
+          disabled={!ready}
+          onMouseDown={(e) => {
+            e.preventDefault();
+            toggleMode();
+          }}
+        >
+          <Icon name="markdown" />
+        </button>
       </div>
+      {!ready && <div class="gip-loadbar" role="progressbar" aria-label="Loading markdown" />}
 
       {draft !== null && (
         <div class="gip-banner">
           <span>You have an unsaved draft from earlier.</span>
-          <button type="button" class="gip-btn" onClick={restoreDraft}>Restore draft</button>
-          <button type="button" class="gip-btn gip-btn-link" onClick={() => { setDraftOffer(null); void clearDraft(draftKey); }}>Dismiss</button>
+          <button type="button" class="gip-btn gip-btn-sm" onClick={restoreDraft}>Restore draft</button>
+          <button type="button" class="gip-btn gip-btn-sm gip-btn-link" onClick={() => { setDraftOffer(null); void clearDraft(draftKey); }}>Dismiss</button>
         </div>
       )}
       {lossy && mode === 'rich' && (
         <div class="gip-banner gip-banner--muted">
           <span>Some formatting here (such as raw HTML) can't be shown visually and may be simplified if you edit it.</span>
-          <button type="button" class="gip-btn gip-btn-link" onClick={toggleMode}>Edit markdown instead</button>
+          <button type="button" class="gip-btn gip-btn-sm gip-btn-link" onClick={toggleMode}>Edit markdown instead</button>
         </div>
       )}
       {conflict && (
         <div class="gip-banner gip-banner--danger">
           <span>Someone else changed this since you started editing.</span>
-          <button type="button" class="gip-btn" onClick={() => reloadFromServer(conflict)}>Load their version</button>
-          <button type="button" class="gip-btn gip-btn-danger" onClick={() => { setConflict(null); void save(true); }}>Overwrite with mine</button>
+          <button type="button" class="gip-btn gip-btn-sm" onClick={() => reloadFromServer(conflict)}>Load their version</button>
+          <button type="button" class="gip-btn gip-btn-sm gip-btn-danger" onClick={() => { setConflict(null); void save(true); }}>Overwrite with mine</button>
         </div>
       )}
 
-      <div ref={mountRef} class="gip-mount" hidden={mode !== 'rich'} />
+      {!loaded && <div ref={shellRef} class="markdown-body gip-prose gip-shell" aria-hidden="true" />}
+      <div ref={mountRef} class="gip-mount" hidden={!loaded || mode !== 'rich'} />
       {mode === 'raw' && (
         <textarea
           ref={rawRef}
@@ -382,12 +503,12 @@ function BodyEditor({ body, ref, target, doc, onSaved, close }: OpenOptions & { 
 
       <div class="gip-footer">
         <span class="gip-hint">
-          <kbd>/</kbd> commands · <kbd>[]</kbd> checklist · <kbd>Alt</kbd>+<kbd>↑↓</kbd> move item · <kbd>{MOD}</kbd>+<kbd>Enter</kbd> save · <kbd>Esc</kbd> cancel
+          <kbd>/</kbd> commands · <kbd>[]</kbd> checklist · <kbd>{MOD}</kbd>+<kbd>Enter</kbd> save · <kbd>Esc</kbd> cancel
         </span>
         <span class="gip-actions">
           <button type="button" class="gip-btn" onClick={cancel} disabled={saving}>Cancel</button>
-          <button type="button" class="gip-btn gip-btn-primary" onClick={() => void save()} disabled={saving}>
-            {saving ? 'Saving…' : 'Save'}
+          <button type="button" class="gip-btn gip-btn-primary" onClick={() => void save()} disabled={saving || !ready}>
+            {saving ? 'Saving…' : target.kind === 'issue' ? 'Update description' : 'Update comment'}
           </button>
         </span>
       </div>

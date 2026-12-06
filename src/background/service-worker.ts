@@ -9,16 +9,60 @@ const optionsCache = new Map<string, { at: number; data: RepoOptions }>();
 let viewerLogin: Promise<string> | null = null;
 const repoWrite = new Map<string, Promise<boolean>>();
 
-async function canEdit(gh: GitHubClient, ref: IssueRef, author: string | undefined) {
-  viewerLogin ??= gh.getUser().then((u) => u.login).catch((e) => {
-    viewerLogin = null;
-    throw e;
-  });
-  const key = `${ref.owner}/${ref.repo}`;
+/*
+ * The service worker is stopped after ~30 s idle, which drops in-memory caches. Keep the
+ * viewer's login and per-repo write access in session storage (memory-only, cleared when the
+ * browser closes or the token changes), so the first edit after a restart needs one request.
+ */
+const SESSION_KEY = 'gipPermCache';
+type PermCache = { login?: string; write: Record<string, boolean> };
+let sessionCache: Promise<PermCache> | null = null;
+const emptyCache = (): PermCache => ({ write: {} });
+const loadSession = (): Promise<PermCache> =>
+  (sessionCache ??= chrome.storage.session
+    .get(SESSION_KEY)
+    .then((r) => (r[SESSION_KEY] as PermCache | undefined) ?? emptyCache())
+    .catch(emptyCache));
+async function saveSession(update: (c: PermCache) => void) {
+  const c = await loadSession();
+  update(c);
+  await chrome.storage.session.set({ [SESSION_KEY]: c }).catch(() => {});
+}
+
+function getViewerLogin(gh: GitHubClient): Promise<string> {
+  viewerLogin ??= loadSession()
+    .then((c) => c.login ?? gh.getUser().then((u) => (void saveSession((s) => (s.login = u.login)), u.login)))
+    .catch((e) => {
+      viewerLogin = null;
+      throw e;
+    });
+  return viewerLogin;
+}
+
+function getRepoWrite(gh: GitHubClient, ref: IssueRef): Promise<boolean> {
+  const key = `${ref.owner}/${ref.repo}`.toLowerCase();
   if (!repoWrite.has(key)) {
-    repoWrite.set(key, gh.getRepo(ref).then((r) => !!(r.permissions?.push || r.permissions?.maintain || r.permissions?.admin)).catch(() => false));
+    repoWrite.set(
+      key,
+      loadSession().then(async (c) => {
+        if (key in c.write) return c.write[key];
+        try {
+          const r = await gh.getRepo(ref);
+          const write = !!(r.permissions?.push || r.permissions?.maintain || r.permissions?.admin);
+          void saveSession((s) => (s.write[key] = write));
+          return write;
+        } catch {
+          repoWrite.delete(key); // retry next time rather than caching a failure
+          return false;
+        }
+      }),
+    );
   }
-  const [login, write] = await Promise.all([viewerLogin, repoWrite.get(key)!]);
+  return repoWrite.get(key)!;
+}
+
+async function canEdit(gh: GitHubClient, ref: IssueRef, author: string | undefined) {
+  const [login, write] = await Promise.all([getViewerLogin(gh), getRepoWrite(gh, ref)]);
   return write || (!!author && author.toLowerCase() === login.toLowerCase());
 }
 
@@ -43,6 +87,9 @@ async function handle(req: Request): Promise<unknown> {
       return (await client()).updateIssue(req.ref, req.patch);
     case 'getBody': {
       const gh = await client();
+      // Start the permission lookups alongside the body fetch instead of after it.
+      void getViewerLogin(gh).catch(() => {});
+      void getRepoWrite(gh, req.ref);
       const src = req.target.kind === 'issue' ? await gh.getIssue(req.ref) : await gh.getComment(req.ref, req.target.id);
       const editable = await canEdit(gh, req.ref, src.user?.login);
       return { body: src.body ?? '', updatedAt: src.updated_at, canEdit: editable } satisfies BodyDoc;
@@ -95,6 +142,8 @@ chrome.storage.onChanged.addListener((changes, area) => {
     viewerLogin = null;
     repoWrite.clear();
     optionsCache.clear();
+    sessionCache = null;
+    void chrome.storage.session.remove(SESSION_KEY).catch(() => {});
   }
 });
 
