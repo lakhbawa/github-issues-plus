@@ -6,9 +6,10 @@
  * - rows that are about you (the Direct kinds chosen in options) get an accent bar.
  */
 import { classify, type NotifPrefs } from '../../lib/notifications';
-import { ensureFilterBar, FILTERS_CSS } from './inbox-filters';
+import { ensureFilterBar, FILTERS_CSS, kindFilter, parseInboxQuery } from './inbox-filters';
+import { applyKindFilter, KIND_CSS } from './inbox-kind';
 
-export const INBOX_CSS = FILTERS_CSS + `
+export const INBOX_CSS = FILTERS_CSS + KIND_CSS + `
 .gip-inbox-direct{box-shadow:inset 3px 0 0 var(--borderColor-accent-emphasis,#0969da)}
 .gip-inbox-direct .markdown-title{font-weight:600}
 .gip-inbox-dup{display:none!important}
@@ -82,6 +83,8 @@ function collapse(list: Element) {
 
 export function enhanceInbox(prefs: NotifPrefs) {
   ensureFilterBar();
+  const kind = kindFilter(parseInboxQuery(new URLSearchParams(location.search).get('query') ?? ''));
+  if (kind) applyKindFilter(kind, () => enhanceInbox(prefs));
   const fresh = document.querySelectorAll<HTMLElement>(`${ROW}:not([data-gip-inbox])`);
   if (!fresh.length) return;
   const lists = new Set<Element>();

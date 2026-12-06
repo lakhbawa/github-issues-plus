@@ -18,6 +18,8 @@ export interface InboxQuery {
 
 export const TYPES: { key: string; label: string; title: string }[] = [
   { key: 'issue-or-pull-request', label: 'Issues & PRs', title: 'Only issues and pull requests (hides CI runs)' },
+  { key: 'issue', label: 'Issues', title: 'Only issues' },
+  { key: 'pull-request', label: 'Pull requests', title: 'Only pull requests' },
   { key: 'check-suite', label: 'CI', title: 'Only CI / workflow runs' },
   { key: 'repository-vulnerability-alert', label: 'Security', title: 'Only Dependabot and security alerts' },
 ];
@@ -38,8 +40,9 @@ export function parseInboxQuery(q: string): InboxQuery {
   for (const tok of q.trim().split(/\s+/).filter(Boolean)) {
     const [k, ...v] = tok.split(':');
     const val = v.join(':');
+    const alias = k === 'is' && val === 'pr' ? 'pull-request' : val;
     if (k === 'is' && ['unread', 'read', 'done', 'saved'].includes(val)) out.read = val as InboxQuery['read'];
-    else if (k === 'is' && TYPE_KEYS.has(val)) out.type = val;
+    else if (k === 'is' && TYPE_KEYS.has(alias)) out.type = alias;
     else if (k === 'reason' && val) out.reasons.push(val.toLowerCase());
     else if (k === 'repo' && val) out.repo = val;
     else out.rest.push(tok);
@@ -60,6 +63,11 @@ export function buildInboxQuery(q: InboxQuery): string {
 }
 
 const sameSet = (a: string[], b: string[]) => a.length === b.length && a.every((x) => b.includes(x));
+
+/** Issues-only / PRs-only: GitHub can't tell them apart in a query, so the page filters rows. */
+export function kindFilter(q: InboxQuery): 'issue' | 'pull' | null {
+  return q.type === 'issue' ? 'issue' : q.type === 'pull-request' ? 'pull' : null;
+}
 
 export function activeWho(q: InboxQuery): string | null {
   if (!q.reasons.length) return null;
