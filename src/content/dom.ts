@@ -25,6 +25,8 @@ export const SEL = {
   /** New-issue description: the /issues/new page, and the "Create new issue" dialog (checked by heading). */
   createIssueTextarea: '[data-testid="issue-create-pane-container"] textarea, [role="dialog"] textarea[aria-label="Markdown value"]',
   taskCheckbox: 'input.task-list-item-checkbox, li.task-list-item > input[type="checkbox"], li.task-list-item > p > input[type="checkbox"]',
+  /** React UI's own interactive checklists (each item has a "…" menu). GitHub saves ticks on these itself. */
+  githubTaskCheckbox: 'input[type="checkbox"][class*="taskStatusCheckbox"], [class*="task-list-item__"] input[type="checkbox"]',
   /** Places where a .markdown-body is not a rendered comment (previews, editors, our own UI). */
   notABody: 'form, [contenteditable="true"], .gip-root, .js-preview-body, [data-testid="markdown-editor-preview"]',
 } as const;
@@ -152,6 +154,16 @@ export function decodeTarget(s: string | undefined): EditTarget | null {
   if (s === 'issue') return { kind: 'issue' };
   const id = Number(s);
   return Number.isFinite(id) ? { kind: 'comment', id } : null;
+}
+
+/**
+ * Every checklist box in a body, for counting progress: the plain rendered boxes we tick
+ * ourselves plus the interactive ones GitHub's React UI renders (and saves) on its own.
+ */
+export function allTaskCheckboxes(body: HTMLElement): HTMLInputElement[] {
+  return Array.from(body.querySelectorAll<HTMLInputElement>(`${SEL.taskCheckbox}, ${SEL.githubTaskCheckbox}`)).filter(
+    (cb) => owningBody(cb) === body,
+  );
 }
 
 /** Task-list checkboxes inside a rendered body, in document order. */

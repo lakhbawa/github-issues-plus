@@ -1,111 +1,262 @@
 # GitHub Issues Plus
 
-A Chrome extension that makes editing GitHub issues feel like Jira:
+**Edit GitHub issues the way you would in Jira or Notion: click, type, done.**
 
-- **Works in GitHub Projects**: everything below also works in the issue side panel of a Projects board or table.
-- **Click to edit**: click the issue description *or any comment* to edit it in place. The editor opens instantly with the caret where you clicked. GitHub's own **… → Edit** menu item and the title pencil open these inline editors too.
-- **Live-rendered editor**: the markdown is shown formatted while you type. There are no Write/Preview tabs. Typing `## `, `**bold**`, `- ` or three backticks formats the text straight away, and pasted markdown is rendered.
-- **Fast checklists**
-  - `[] ` + space starts a checklist. `Enter` adds the next item, and `Enter` on an empty item ends the list.
-  - `Tab` / `Shift+Tab` indent or outdent an item. `Alt+↑/↓` move it up or down.
-  - The `/` menu offers `/checklist`, `/heading`, `/table` and more.
-  - A **+ Add item** button sits under every checklist.
-  - Pasting several lines into a checklist item creates one item per line.
-  - Boxes can be ticked **without opening the editor**; each tick saves straight away.
-- **Checklist progress bar**: shows "3 / 7 done" above the description, and above comments with two or more items.
-- **Rich comment and new-issue boxes**: the "Add a comment" box and the new-issue description (the *New issue* page and GitHub's *Create new issue* dialog) get the same live editor and checklists. Issue templates open formatted, with their empty `- [ ]` lines as real checkboxes, and are submitted unchanged unless you edit them. GitHub's Comment/Create buttons, Ctrl/⌘+Enter, uploads and drafts keep working (switch off in options, or per box with *Use plain markdown*).
-- **Attachments everywhere**: in the comment and new-issue boxes and when editing a description or comment, attach files with the paperclip button, by pasting, or by dropping them anywhere on the box. The file goes where your cursor is, shows as an *Uploading…* chip until GitHub has it, and survives you typing meanwhile. Edits can't be saved until uploads finish.
-- **Comments / History tabs**: the timeline is split into *All*, *Comments* and *History* tabs, like Jira. Choose which tab issues open on in options (Comments by default, or *Last used tab*). Links to a comment always show it.
-- **Inline title editing**: click the title to rename the issue.
-- **Find any issue instantly**: a *Find issue by title or #number* box on repo Issues lists, Projects boards and at the top of the toolbar popup. Type `232`, `#232`, `castkro#232`, a ticket key like `CK-105`, or a few words of the title in any order. Results update on every keystroke (1–10 ms), forgive typos, rank the current repo first, and are followed by GitHub's own search for matches in bodies and comments. On a Projects board, choosing a result opens it in the side panel. It covers the repos your token can access: each is indexed (titles and numbers only) the first time it's searched, then kept fresh with small incremental updates.
-- **Tidier notifications inbox**: on github.com/notifications, a filter bar replaces GitHub's sidebar (Inbox/Saved/Done and the settings links included) and puts the useful filters in one place and lets you combine them: *About you* (For me, Assigned, Review requested, Mentioned, Participating, Created by me, with unread counts), type (*Issues & PRs* hides CI runs, *Issues* or *Pull requests* on their own, *CI*, *Security*; GitHub can't separate issues from PRs in a query, so for those two the page drops the other kind and loads further pages until the list is full), a repository picker and *Unread only*. Also, runs of identical rows (like 17 copies of the same failed CI run) collapse into one, with *Select all* to clear them with GitHub's own Done button. Rows that are about you get an accent bar.
-- **Focused notifications**: a bell in GitHub's header, a badge on the toolbar icon and desktop alerts. A **Direct** tab holds what's about you (assigned, review requested, @mentions, activity on your issues and PRs, replies in threads you joined; each kind can be switched off in options). A quiet **Watching** tab holds the rest. CI runs and bot activity are filtered out by default, and you can mute a repository from the panel. Each row shows who did what (*@alice: looks good…*) and opens on that comment.
-- **Sidebar quick edit**: one keyboard-driven popover for labels, assignees and milestone (on issue pages; in Projects, GitHub's panel sidebar already covers this).
+GitHub Issues Plus is a browser extension for Chrome and Edge. It lets you edit an issue's description, comments and title in place, in an editor that shows formatting as you type. Checklists are fast to write and tick. It also adds a quick way to jump to any issue and a quieter notifications inbox. It works on issue pages and in the issue side panel of GitHub Projects.
 
-## Install (development)
+No server, no account and no tracking. The extension talks only to GitHub, using a token you create.
 
-```bash
-npm install
-```
+<p align="center"><img src="docs/screenshots/click-to-edit.png" alt="Editing an issue description in place: formatting toolbar, checklist, and Update description button" width="760"></p>
 
-```bash
-npm run build
-```
+---
 
-Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and choose `dist/`.
+## What it does
 
-The options page opens on first install. Create a [fine-grained personal access token](https://github.com/settings/personal-access-tokens/new) with **Issues: Read and write** for the repositories you want to edit, then paste it in. The token is stored only in `chrome.storage.local`. Only the service worker reads it, and it is sent only to `api.github.com`.
-
-**Notifications** need a second token, because GitHub's notifications API doesn't accept fine-grained tokens. [Create a classic token](https://github.com/settings/tokens/new?scopes=notifications&description=GitHub%20Issues%20Plus%20notifications) with only the **notifications** scope; it can't read or change code or issues. It's stored the same way. Comment details for private repos come from your fine-grained token, so they show for repos that token covers. If your organization uses SAML single sign-on, authorize the classic token for it on GitHub.
-
-## Keyboard shortcuts in the editor
-
-| Keys | Action |
+| | |
 | --- | --- |
-| `/` | Command menu |
-| `[]` + space | Start a checklist |
-| `Ctrl/⌘+Shift+9` | Toggle checklist |
-| `Alt+↑` / `Alt+↓` | Move a list item |
-| `Ctrl/⌘+Enter` | Save |
-| `Esc` | Cancel (asks first if there are changes) |
+| ✏️ **Click to edit** | Click an issue description or any comment and edit it right there. There are no Write/Preview tabs: what you type is shown formatted straight away. |
+| ☑️ **Fast checklists** | Type `[] ` to start a checklist. Tick boxes without opening an editor, and see "3 / 7 done" progress above the issue. |
+| 📎 **Attachments** | Paste, drop, or use the paperclip to attach screenshots and files. They land where your cursor is. |
+| 💬 **Better comment and new-issue boxes** | The same live editor in "Add a comment" and on the New issue page, with issue templates opened formatted. |
+| 🔎 **Find any issue instantly** | Type `#232`, `CK-105` or a few words of the title and get results as you type, typos forgiven. |
+| 🗂️ **Comments / History tabs** | Split the long issue timeline into *All*, *Comments* and *History*. |
+| 🔔 **Focused notifications** | A bell that shows only what is about you (assigned, mentioned, review requested) and a tidier notifications inbox. |
+| ⚡ **Quick edit** | One keyboard-friendly popover for labels, assignees and milestone. |
 
-## Page speed
+Every feature can be switched on or off in the extension's options.
 
-Only `content.js` (~10 KB gzipped, with a build-time budget of 12 KB) loads on GitHub pages, and it makes **no API calls** on page load. The one exception is opening an issue in a Projects panel, which fetches that description so clicking into it is instant.
+---
 
-Notifications are polled by the service worker, not by pages: once a minute (or GitHub's `X-Poll-Interval`) with `If-Modified-Since`, so an unchanged inbox costs one free `304` per minute. Opening a GitHub page or the panel asks for a refresh at most every 20 seconds. Comment details are fetched once per changed unread thread (up to 10 per poll). The bell's count comes from a small storage key, and the panel itself (~8 KB gzipped) loads on first click.
+## Install
 
-- It uses no framework. It runs one debounced `MutationObserver` and a few delegated listeners on `window`.
-- It writes to the DOM only when something changed.
-- The editor (Tiptap/ProseMirror, about 210 KB gzipped) loads from the extension's local files when the browser is idle, and only on issue pages and in Projects panels. The quick-edit popover loads on first hover of its button.
-- Resting the pointer on a body for 120 ms, or pressing on it, prefetches its markdown. Clicking shows the editor frame immediately, and editing unlocks as soon as the markdown arrives (measured in Edge: 37 ms when prefetched).
-- The service worker keeps your login and per-repository write access in session storage, so a restarted worker needs one request, not three.
+The extension is not in the Chrome Web Store yet, so you build it from source and load it yourself. This takes about two minutes.
 
-Measured on a fixture issue with 300 comments (headless Chromium), the extension adds about **2 ms of script** and roughly 5–10 ms of style and layout compared with an empty extension.
+**You need:** [Node.js](https://nodejs.org/) 20 or newer, [Git](https://git-scm.com/), and Google Chrome (version 111 or newer) or Microsoft Edge.
 
-## How it works
+1. Download and build it:
 
-```
-src/
-  background/service-worker.ts   all GitHub API calls; holds the token
-  content/index.ts               tiny core: finds bodies, click-to-edit, checkbox toggles, title, progress bar
-  content/dom.ts                 every GitHub selector (classic + React issue UI) in one place
-  content/lazy/editor.tsx        live-rendered Tiptap editor (lazy chunk)
-  content/lazy/quick-edit.tsx    labels/assignees/milestone popover (lazy chunk)
-  lib/markdown/checklist.ts      line-level task-list engine (view-mode toggles change one character)
-```
+   ```bash
+   git clone https://github.com/lakhbawa/github-issues-plus.git
+   cd github-issues-plus
+   npm install
+   npm run build
+   ```
 
-- **Which body is which?** A comment is identified by its permalink (`#issuecomment-123`), which both GitHub UIs render. The description is identified by its container.
-- **Saving** goes through `PATCH /repos/{o}/{r}/issues/{n}` or `/issues/comments/{id}`. The new body is then rendered with GitHub's own `POST /markdown`, so it looks exactly like GitHub's output.
-- **Conflict safety:** before saving, the latest version is fetched again. If someone else changed it, you choose between *Load their version* and *Overwrite with mine*.
-- **Markdown fidelity:**
-  - Untouched content is never rewritten: closing without changes sends nothing.
-  - A single newline stays a newline, as GitHub renders it.
-  - If a body holds something the visual editor can't show exactly (for example `<details>` HTML), a banner offers the `</>` markdown source instead.
-- **Drafts** autosave per issue and comment, and are offered back if the tab closes before you save.
-- **Permissions:** the editor opens only where you can edit: your own posts, or any post in repositories you can push to.
+   This creates a `dist/` folder.
 
-## Tests
+2. Load it into your browser:
+   - **Chrome:** open `chrome://extensions`
+   - **Edge:** open `edge://extensions`
 
-```bash
-npm test
-```
+   Turn on **Developer mode**, click **Load unpacked**, and choose the `dist/` folder.
 
-Unit tests (Vitest) cover the checklist engine, URL parsing, finding bodies in both UIs, and markdown round trips through the real editor.
+3. Pin it (optional): click the puzzle-piece icon in the toolbar and pin **GitHub Issues Plus**.
 
-```bash
-npm run e2e
-```
+**To update later:** run `git pull` and `npm run build`, then click the reload ↻ button on the extension's card on the extensions page.
 
-The end-to-end test loads the built extension in Chromium against a fixture issue page and a mock GitHub API.
+---
 
-```bash
-npm run typecheck
-```
+## Set up (one time)
+
+The options page opens by itself after install. You can also open it from the toolbar icon or by right-clicking the icon and choosing **Options**.
+
+### 1. Connect a token for editing
+
+The extension edits issues through GitHub's API, so it needs a personal access token.
+
+1. Open the extension's options page and click the link to create a token. Or go to GitHub → **Settings** → **Developer settings** → [**Fine-grained personal access tokens**](https://github.com/settings/personal-access-tokens/new).
+2. Under **Repository access**, choose the repositories you want to edit, or **All repositories**.
+3. Under **Permissions → Repository permissions**, set **Issues** to **Read and write**.
+4. Click **Generate token**, copy it, paste it into the options page and press Enter.
+
+You'll see *Connected as @yourname*. For organization repositories, the organization may need to approve the token first.
+
+### 2. Connect notifications (optional)
+
+The bell and toolbar badge need a second token, because GitHub's notifications API only accepts classic tokens.
+
+1. [Create a classic token](https://github.com/settings/tokens/new?scopes=notifications&description=GitHub%20Issues%20Plus%20notifications) with **only** the **notifications** scope. That scope can't read or change code or issues.
+2. Paste it into the **Notifications** section of the options page.
+
+If your organization uses SAML single sign-on, click **Configure SSO** next to the token on GitHub and authorize it for that organization.
+
+---
+
+## How to use it
+
+### Edit a description or comment
+
+- **Click** the issue description or any comment you're allowed to edit. The editor opens immediately, with the cursor where you clicked. GitHub's own **… → Edit** menu item opens it too.
+- Type normally. Markdown shortcuts format as you type: `## ` makes a heading, `**bold**` makes bold, `- ` starts a list, and three backticks start a code block. Pasted markdown is formatted too.
+- Press **Ctrl/⌘ + Enter** or click **Update description** / **Update comment** to save. Press **Esc** to cancel.
+- Need the raw markdown? Click the **`</>`** markdown button at the right of the toolbar.
+<img src="docs/screenshots/slash-menu.png" alt="The / command menu with Checklist, Heading, Bullet list, Code block, Table and more" width="640">
+
+- Unsaved changes are kept as a draft. If the tab closes, you're offered the draft next time.
+- If someone else edited the same text while you were typing, you choose between **Load their version** and **Overwrite with mine**, so nothing is lost silently.
+
+### Checklists
+
+- Type **`[]`** and a space to start a checklist. **Enter** adds the next item, and **Enter** on an empty item ends the list.
+- **Tab** / **Shift+Tab** indents or outdents an item. **Alt + ↑ / ↓** moves it up or down.
+- Click **+ Add item** under any checklist to add to the end.
+- Paste several lines into an item to get one item per line.
+- **Tick boxes without opening the editor**: just click a checkbox on the issue. It saves right away. Where GitHub shows its own interactive checklist (with a "…" menu on each item), GitHub saves the tick itself.
+- A progress bar ("3 / 7 done") shows above the description, and above comments with two or more items.
+
+<img src="docs/screenshots/issue-progress-tabs.png" alt="An issue with a '2 / 5 done' progress bar above its checklist, and All / Comments / History tabs below" width="640">
+
+### Comment and new-issue boxes
+
+The **Add a comment** box, the **New issue** page and GitHub's **Create new issue** dialog use the same live editor. GitHub's **Comment** and **Create** buttons, **Ctrl/⌘ + Enter**, saved replies and drafts all keep working. Issue templates open formatted, with their empty `- [ ]` lines as real checkboxes. Templates are submitted exactly as written unless you change them.
+
+<img src="docs/screenshots/new-issue-attachments.png" alt="The New issue page with the live editor: a formatted checklist, an 'Uploading inbox-screenshot.png…' chip and an Attach files button" width="640">
+
+Prefer GitHub's plain box? Click **Use plain markdown** under the editor, or switch the feature off in options.
+
+### Attach files
+
+In every editor (comments, new issues, and when editing a description or comment):
+
+- **Paste** a screenshot, **drop** files anywhere on the box, or click the **📎 paperclip** (*Attach files*).
+- The file goes where your cursor is (or where you drop it). It shows as an *Uploading…* chip until GitHub has stored it, then turns into the image or link. You can keep typing meanwhile.
+- When editing a description or comment, **Update** waits until uploads finish.
+
+Files are uploaded to GitHub exactly as GitHub's own editor uploads them, using your normal github.com sign-in.
+
+<img src="docs/screenshots/drop-to-attach.png" alt="Dragging a file over the editor shows a 'Drop to attach' highlight" width="640">
+
+### Rename an issue
+
+Click the issue **title**, type the new one, and press **Enter**. Press **Esc** to cancel.
+
+### Find an issue
+
+A **Find issue by title or #number** box appears on a repository's Issues list, on Projects boards, and at the top of the toolbar popup.
+
+- Type a number (`232`, `#232`), a repo and number (`castkro#232`), a ticket key from the title (`CK-105`), or any words of the title in any order.
+- Results appear as you type and forgive typos. Issues from the current repository come first, followed by GitHub's own search for matches in bodies and comments.
+- On a Projects board, choosing a result opens it in the side panel.
+
+Typos are forgiven: *onbording* finds both onboarding issues, and *remindr email sent twise* still finds the reminder bug.
+
+<img src="docs/screenshots/find-issue.png" alt="The Find issue box: typing the misspelled 'onbording' still finds both onboarding issues" width="640">
+
+<img src="docs/screenshots/find-issue-typos.png" alt="Searching 'remindr email sent twise' finds 'Reminder email is sent twice for some workspaces'" width="640">
+
+The first time you search a repository, the extension indexes its issue titles and numbers (nothing else). After that it keeps them up to date with small updates.
+
+### Comments / History tabs
+
+On an issue page, the timeline gets **All**, **Comments** and **History** tabs. In options, choose which tab issues open on: *Comments* by default, or *Last used tab*. A link to a specific comment always shows it.
+
+### Quick edit labels, assignees and milestone
+
+On an issue page, click **⚡ Quick edit** in the sidebar. Type to filter, use **↑ / ↓** to move and **Enter** to toggle. Apply with **Done** or **Ctrl/⌘ + Enter**, and close with **Esc**. In Projects, GitHub's own side-panel sidebar already does this, so the button isn't shown there.
+
+<img src="docs/screenshots/quick-edit.png" alt="The Quick edit popover listing labels, assignees and milestone with a filter box" width="420">
+
+### Notifications
+
+- **Bell and badge:** a bell in GitHub's header and a count on the toolbar icon. Optional desktop alerts can be turned on in options.
+- **Direct** tab: what's about you. This covers issues and PRs assigned to you, review requests, @mentions, activity on things you opened, and replies in threads you joined. Each kind can be switched off in options.
+- **Watching** tab: everything else from repositories you watch, kept quiet.
+<img src="docs/screenshots/notifications-bell.png" alt="The notifications panel: Direct and Watching tabs, with rows showing review requests, mentions and assignments, and who said what" width="420">
+
+<sub>Screenshot shows sample notifications.</sub>
+
+- CI runs and bot activity are hidden by default. You can mute a repository from the panel. Each row shows who did what (*@alice: looks good…*) and opens on that comment.
+- **On github.com/notifications**, a filter bar replaces GitHub's sidebar. Combine *About you* (For me, Assigned, Review requested, Mentioned, Participating, Created by me), the item type (Issues & PRs, Issues, Pull requests, CI, Security), a repository and *Unread only*. Runs of identical rows, such as 17 copies of the same failed CI run, collapse into one. **Select all** then clears them with GitHub's own Done button.
+
+<img src="docs/screenshots/notifications-inbox-filters.png" alt="The filter bar on github.com/notifications: Show (Inbox, Saved, Done), About you (For me, Assigned, Review requested, Mentioned, Participating, Created by me) and Refine (Issues & PRs, Issues, Pull requests, CI, Security, repository, Unread only)" width="760">
+
+---
+
+## Keyboard shortcuts
+
+| Keys | Where | Action |
+| --- | --- | --- |
+| `Ctrl/⌘ + Enter` | Any editor | Save / comment / create |
+| `Esc` | Any editor | Cancel (asks first if there are changes) |
+| `/` | Editor | Command menu (`/checklist`, `/heading`, `/table`, …) |
+| `[]` + space | Editor | Start a checklist |
+| `Ctrl/⌘ + Shift + 9` | Editor | Toggle checklist |
+| `Tab` / `Shift + Tab` | Checklist or list | Indent / outdent |
+| `Alt + ↑` / `Alt + ↓` | Checklist or list | Move the item up / down |
+| `Enter` | Title | Save the new title |
+| `↑` / `↓`, `Enter`, `Ctrl/⌘ + Enter` | Quick edit | Move, toggle, apply |
+
+---
+
+## Privacy and permissions
+
+- **Your tokens** are stored only in your browser (`chrome.storage.local`). Only the extension's background worker reads them, and it sends them only to `api.github.com`.
+- **No servers of our own, no analytics, no tracking.** The extension talks only to GitHub. Attachment uploads go to GitHub's own upload service, the same as when you upload in GitHub.
+- **The search index** (issue titles and numbers) is kept locally in your browser.
+- **Browser permissions it asks for:**
+  - Run on `github.com` pages.
+  - Call `api.github.com`.
+  - `storage`, for settings, drafts and the search index.
+  - `alarms`, to check notifications once a minute.
+  - `notifications`, for optional desktop alerts.
+- **It only edits what you can edit**: your own posts, or anything in repositories you can push to.
+
+---
+
+## Troubleshooting
+
+- **Clicking an issue does nothing:** check that your token covers that repository and has **Issues: Read and write**. For organization repositories, the organization may need to approve fine-grained tokens. Also check that **Click to edit** is on in options.
+- **"Bad credentials" or "Resource not accessible":** the token expired or lacks access. Create a new one and paste it into options.
+- **Notifications say a classic token is required:** the notifications API doesn't accept fine-grained tokens. Create a classic token with only the `notifications` scope (see [Set up](#2-connect-notifications-optional)).
+- **Something looks off after GitHub changed its layout:** reload the page. If it's still broken, please [open an issue](https://github.com/lakhbawa/github-issues-plus/issues). GitHub's markup changes from time to time, and fixes are usually small.
+- **Want GitHub's original behaviour for one box?** Click **Use plain markdown**, or switch that feature off in options.
 
 ## Known limitations
 
-- GitHub changes its markup from time to time. All selectors live in `src/content/dom.ts`, so fixes are usually a one-line change there.
-- After a quick edit, the sidebar refreshes on GitHub's next live update, or straight away via the toast's *Refresh sidebar* button.
-- Checklist items are reordered with `Alt+↑/↓`. Drag-and-drop is not built yet.
-- Pull request comments are not covered yet; only issues are.
+- Pull request comments aren't covered yet; only issues are.
+- Checklist items are reordered with `Alt + ↑ / ↓`. Drag-and-drop isn't built yet.
+- If an issue body uses something the visual editor can't show exactly (for example `<details>` HTML), a banner offers the markdown source instead, so nothing is changed by accident.
+- After a quick edit, GitHub's sidebar refreshes on its next live update, or right away with the toast's **Refresh sidebar** button.
+
+---
+
+## For developers
+
+### Commands
+
+```bash
+npm run build       # build to dist/
+npm run watch       # rebuild on change
+npm test            # unit tests (Vitest)
+npm run typecheck   # TypeScript
+npm run e2e         # end-to-end: built extension in Chromium against fixture pages and a mock API (needs Playwright)
+```
+
+### Project layout
+
+```
+src/
+  background/service-worker.ts   all GitHub API calls; holds the tokens
+  content/index.ts               small core: finds bodies, click to edit, checkbox ticks, title, progress bar
+  content/dom.ts                 every GitHub selector (classic and React issue UI) in one place
+  content/lazy/editor.tsx        live-rendered Tiptap editor (loaded on demand)
+  content/lazy/composer.ts       rich comment and new-issue boxes
+  content/lazy/uploads.ts        attachments: paperclip, drop target, uploads
+  content/lazy/quick-edit.tsx    labels / assignees / milestone popover
+  lib/markdown/checklist.ts      line-level task-list engine (a tick changes one character)
+```
+
+### How it works
+
+- **Finding bodies:** a comment is identified by its permalink (`#issuecomment-123`), which both GitHub UIs render. The description is identified by its container.
+- **Saving:** goes through `PATCH /repos/{o}/{r}/issues/{n}` or `/issues/comments/{id}`. The result is rendered with GitHub's own `POST /markdown`, so it looks exactly like GitHub's output. The latest version is fetched again just before saving to detect conflicts.
+- **Markdown fidelity:** untouched content is never rewritten, and closing without changes sends nothing. A single newline stays a newline, as GitHub renders it.
+- **Comment and new-issue boxes:** GitHub's textarea stays in the page, hidden, and remains the source of truth. That is why GitHub's buttons, uploads and drafts keep working.
+
+### Page speed
+
+- Only `content.js` (about 10 KB gzipped, with a build-time budget of 12 KB) loads on GitHub pages, and it makes no API calls on page load.
+- The editor (Tiptap/ProseMirror, about 210 KB gzipped) loads from the extension's own files when the browser is idle, and only on issue pages.
+- Hovering a body prefetches its markdown, so the editor unlocks almost instantly: 37 ms measured in Edge.
+- Notifications are polled by the background worker, not by pages: once a minute with `If-Modified-Since`, so an unchanged inbox costs one free `304`.
+- On a fixture issue with 300 comments, the extension adds about 2 ms of script and 5–10 ms of style and layout.

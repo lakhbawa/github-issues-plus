@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from 'vitest';
-import { commentIdFromNodeId, resolveTarget, taskCheckboxes } from '../../src/content/dom';
+import { allTaskCheckboxes, commentIdFromNodeId, resolveTarget, taskCheckboxes } from '../../src/content/dom';
 
 const bodies = () => Array.from(document.querySelectorAll<HTMLElement>('.markdown-body'));
 
@@ -105,5 +105,22 @@ describe('taskCheckboxes', () => {
         <div class="markdown-body"><input type="checkbox" class="task-list-item-checkbox"></div>
       </div>`;
     expect(taskCheckboxes(document.getElementById('a')!)).toHaveLength(1);
+  });
+});
+
+describe('allTaskCheckboxes', () => {
+  it("also counts GitHub's interactive React checklists (but leaves ticking them to GitHub)", () => {
+    document.body.innerHTML = `
+      <div class="markdown-body" id="a">
+        <div class="position-relative task-list-item__j0Lg7R"><div class="task-list-item__iTV0FK"><div><div class="checkbox-items__1mMWFk">
+          <input type="checkbox" class="taskStatusCheckbox__AyPDy9 prc-Checkbox-Input-lWIkv" checked> one
+        </div></div></div></div>
+        <div class="position-relative task-list-item__j0Lg7R"><div class="task-list-item__iTV0FK"><div><div class="checkbox-items__1mMWFk">
+          <input type="checkbox" class="taskStatusCheckbox__AyPDy9 prc-Checkbox-Input-lWIkv"> two
+        </div></div></div></div>
+      </div>`;
+    const body = document.getElementById('a')!;
+    expect(allTaskCheckboxes(body).map((b) => b.checked)).toEqual([true, false]);
+    expect(taskCheckboxes(body)).toHaveLength(0);
   });
 });

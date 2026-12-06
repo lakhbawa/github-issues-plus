@@ -8,7 +8,7 @@ import { issueKey, parseIssueRef, type IssueRef } from '../lib/issue-context';
 import { findTasks, setTaskChecked } from '../lib/markdown/checklist';
 import { friendlyError, rpc, type BodyDoc, type EditTarget } from '../lib/messaging';
 import { DEFAULT_SETTINGS, getSettings, notifPrefs, type Settings } from '../lib/storage';
-import { SEL, decodeTarget, encodeTarget, queryFirst, resolveTarget, targetKey, taskCheckboxes } from './dom';
+import { SEL, allTaskCheckboxes, decodeTarget, encodeTarget, queryFirst, resolveTarget, targetKey, taskCheckboxes } from './dom';
 import { CORE_CSS, injectStyle, toast, upsertProgress } from './ui';
 import { BELL_CSS, ensureBell, HIDE_GITHUB_INBOX_CSS } from './bell';
 import { ensureFindBox, FIND_CSS } from './find-box';
@@ -148,7 +148,7 @@ function scheduleScan() {
 // ---------- progress bar ----------
 /** The description gets a bar for any checklist; comments only for 2+ items (keeps long threads light). */
 function updateProgress(body: HTMLElement) {
-  const boxes = taskCheckboxes(body);
+  const boxes = allTaskCheckboxes(body);
   const min = body.dataset.gipTarget === 'issue' ? 1 : 2;
   upsertProgress(body, boxes.filter((b) => b.checked).length, boxes.length >= min ? boxes.length : 0);
 }
@@ -489,6 +489,11 @@ async function init() {
   settings = await getSettings().catch(() => DEFAULT_SETTINGS);
   if (settings.activityTabs) await loadActivityTab(settings.defaultActivityTab);
   window.addEventListener('click', onClick, true);
+  // GitHub's own checklists save their ticks themselves; keep the progress bar in step.
+  window.addEventListener('change', (e) => {
+    const body = (e.target as Element | null)?.closest?.<HTMLElement>('[data-gip-target]:not([data-gip-editing])');
+    if (body && settings.progressBar && (e.target as Element).matches('input[type="checkbox"]')) updateProgress(body);
+  }, true);
   window.addEventListener('pointerover', onPointerOver, { passive: true });
   window.addEventListener('focusin', onFocusIn, true);
   window.addEventListener('pointerdown', onPointerDown, { capture: true, passive: true });
