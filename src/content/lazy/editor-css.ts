@@ -66,5 +66,17 @@ export const EDITOR_CSS = `
 .gip-composer{border:1px solid var(--borderColor-default,#d1d9e0);border-radius:6px;background:var(--bgColor-default,#fff);color:var(--fgColor-default,#1f2328);font-family:var(--gip-font)}
 .gip-composer:focus-within{border-color:var(--borderColor-accent-emphasis,#0969da);box-shadow:inset 0 0 0 1px var(--borderColor-accent-emphasis,#0969da)}
 .gip-composer-prose{min-height:110px;max-height:60vh;overflow:auto}
+.gip-composer-actions{display:inline-flex;align-items:center;gap:4px}
+.gip-btn-attach{gap:4px;color:var(--fgColor-muted,#59636e)}
+.gip-btn-attach:hover:not(:disabled){color:var(--fgColor-accent,#0969da);text-decoration:none!important}
+.gip-btn-attach .gip-icon{flex:none}
 .gip-composer-footer{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px 8px;border-top:1px solid var(--borderColor-muted,#d1d9e0b3)}
+/* Attachments: "Uploading…" chips and the drop highlight. */
+.gip-uploading{display:inline-flex;align-items:center;gap:6px;max-width:100%;padding:1px 8px;border:1px solid var(--borderColor-default,#d1d9e0);border-radius:999px;background:var(--bgColor-muted,#f6f8fa);color:var(--fgColor-muted,#59636e);font-size:12px;line-height:18px;vertical-align:middle;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;user-select:none}
+.gip-uploading::before{content:"";flex:none;width:10px;height:10px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:gip-spin .8s linear infinite}
+.gip-uploading.ProseMirror-selectednode{outline:2px solid var(--borderColor-accent-emphasis,#0969da)}
+@keyframes gip-spin{to{transform:rotate(360deg)}}
+.gip-upload-status{color:var(--fgColor-accent,#0969da)}
+.gip-editor,.gip-composer{position:relative}
+.gip-editor.is-dragover::after,.gip-composer.is-dragover::after{content:"Drop to attach";position:absolute;inset:0;z-index:2;display:flex;align-items:center;justify-content:center;border:2px dashed var(--borderColor-accent-emphasis,#0969da);border-radius:6px;background:color-mix(in srgb,var(--bgColor-accent-muted,#ddf4ff) 85%,transparent);color:var(--fgColor-accent,#0969da);font:600 14px/20px var(--gip-font);pointer-events:none}
 `;

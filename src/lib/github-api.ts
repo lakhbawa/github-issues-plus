@@ -31,6 +31,7 @@ export interface Comment {
   user: User | null;
 }
 export interface Repo {
+  id?: number;
   permissions?: { admin?: boolean; maintain?: boolean; push?: boolean; triage?: boolean; pull?: boolean };
 }
 export interface IssuePatch {

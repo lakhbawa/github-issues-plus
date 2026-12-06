@@ -19,6 +19,7 @@ import { countTasks } from './checklist-extension';
 import { EDITOR_CSS } from './editor-css';
 import { buildExtensions, getMarkdown } from './extensions';
 import { ICONS, type IconName } from './icons';
+import { attachmentMarkdown, fileDropTarget, hasFiles, uploadIntoEditor, uploadToGitHub } from './uploads';
 
 export { mountComposer } from './composer';
 
@@ -154,6 +155,9 @@ function BodyEditor({
   const [draft, setDraftOffer] = useState<string | null>(null);
   const [slash, setSlash] = useState<SlashState | null>(null);
   const [, force] = useState(0); // re-render toolbar active states
+  const fileRef = useRef<HTMLInputElement>(null);
+  const modeRef = useRef<Mode>('rich');
+  const [uploading, setUploading] = useState(0);
 
   const updateSlash = (s: SlashState | null) => {
     slashRef.current = s;
@@ -200,6 +204,18 @@ function BodyEditor({
       content: doc.body,
       editorProps: {
         attributes: { class: 'markdown-body gip-prose', 'aria-label': target.kind === 'issue' ? 'Edit description' : 'Edit comment', spellcheck: 'true' },
+        handlePaste: (_view, e) => {
+          const files = Array.from(e.clipboardData?.files ?? []);
+          if (!files.length) return false;
+          attachRef.current(files);
+          return true;
+        },
+        handleDrop: (view, e) => {
+          const d = e as DragEvent;
+          if (!hasFiles(d.dataTransfer) || !d.dataTransfer!.files.length) return false;
+          attachRef.current(Array.from(d.dataTransfer!.files), view.posAtCoords({ left: d.clientX, top: d.clientY })?.pos);
+          return true;
+        },
         handleKeyDown: (_view, e) => {
           // Runs before Tiptap's keymaps (StarterKit maps Mod+Enter to a hard break).
           if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
@@ -291,6 +307,51 @@ function BodyEditor({
     updateSlash(null);
   }
 
+  // ---- attachments ----
+  function upload(file: File): Promise<string> {
+    setUploading((n) => n + 1);
+    return uploadToGitHub(file, ref).finally(() => setUploading((n) => n - 1));
+  }
+  const uploadFailed = (msg: string) => toast(msg, 'error');
+
+  /** Uploads files to where the caret (or `pos`) is, in either mode. */
+  function attach(files: File[], pos?: number) {
+    if (!loaded) return;
+    if (modeRef.current === 'rich') {
+      const editor = editorRef.current;
+      if (editor) uploadIntoEditor(editor, files, upload, { pos, onError: uploadFailed });
+      return;
+    }
+    const ta = rawRef.current;
+    if (!ta) return;
+    for (const file of files) {
+      // The same placeholder GitHub writes, swapped for the link when the upload lands.
+      const ph = `<!-- Uploading "${file.name.replace(/"/g, '')}"... -->`;
+      const { selectionStart: s, selectionEnd: e, value } = ta;
+      const next = `${value.slice(0, s)}${ph}${value.slice(e)}`;
+      ta.value = next;
+      ta.setSelectionRange(s + ph.length, s + ph.length);
+      setRaw(next);
+      upload(file).then(
+        (href) => setRaw((r) => r.replace(ph, attachmentMarkdown(file, href).trim())),
+        (err) => {
+          setRaw((r) => r.replace(ph, ''));
+          uploadFailed(err instanceof Error ? err.message : String(err));
+        },
+      );
+    }
+    ta.focus();
+  }
+  const attachRef = useRef(attach);
+  attachRef.current = attach;
+
+  // Files dropped anywhere on the editor (toolbar, footer, markdown source) attach too.
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
+    return fileDropTarget(root, (files) => attachRef.current(files));
+  }, []);
+
   // ---- mode switching ----
   function currentMarkdown(): string {
     if (mode === 'raw') return raw;
@@ -302,14 +363,20 @@ function BodyEditor({
   function toggleMode() {
     const editor = editorRef.current;
     if (!editor) return;
+    if (uploading) {
+      toast('Wait for the upload to finish first.', 'info');
+      return;
+    }
     if (mode === 'rich') {
       setRaw(currentMarkdown());
       setMode('raw');
+      modeRef.current = 'raw';
       setTimeout(() => rawRef.current?.focus(), 0);
     } else {
       editor.commands.setContent(raw);
       setDirty(normalizeMarkdown(raw) !== normalizeMarkdown(base.body));
       setMode('rich');
+      modeRef.current = 'rich';
       setTimeout(() => editor.commands.focus('end'), 0);
     }
   }
@@ -319,6 +386,10 @@ function BodyEditor({
   // ---- save / cancel ----
   async function save(overwrite = false) {
     if (saving || !loaded) return;
+    if (uploading) {
+      toast('Wait for the upload to finish, then save.', 'info');
+      return;
+    }
     const md = currentMarkdown();
     if (!isDirty) {
       await clearDraft(draftKey);
@@ -449,6 +520,32 @@ function BodyEditor({
           {Btn('tasklist', `Checklist (${MOD}+Shift+9, or type [] )`, tb('taskList'), (e) => e.chain().focus().toggleTaskList().run())}
           {Btn('table', 'Table', 'gip-tb-btn', (e) => e.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run())}
         </span>
+        <span class="gip-tb-group">
+          <button
+            type="button"
+            class="gip-tb-btn"
+            title="Attach files (or paste / drop them in)"
+            aria-label="Attach files"
+            disabled={!ready}
+            onMouseDown={(e) => e.preventDefault() /* keep the caret: the file goes there */}
+            onClick={() => fileRef.current?.click()}
+          >
+            <Icon name="paperclip" />
+          </button>
+          <input
+            ref={fileRef}
+            type="file"
+            multiple
+            hidden
+            tabIndex={-1}
+            onChange={(e) => {
+              const input = e.target as HTMLInputElement;
+              const files = Array.from(input.files ?? []);
+              input.value = '';
+              if (files.length) attach(files);
+            }}
+          />
+        </span>
         <span class="gip-tb-spacer" />
         <button
           type="button"
@@ -498,17 +595,29 @@ function BodyEditor({
           spellcheck
           aria-label="Markdown source"
           onInput={(e) => setRaw((e.target as HTMLTextAreaElement).value)}
+          onPaste={(e) => {
+            const files = Array.from(e.clipboardData?.files ?? []);
+            if (!files.length) return;
+            e.preventDefault();
+            attach(files);
+          }}
         />
       )}
 
       <div class="gip-footer">
         <span class="gip-hint">
-          <kbd>/</kbd> commands · <kbd>[]</kbd> checklist · <kbd>{MOD}</kbd>+<kbd>Enter</kbd> save · <kbd>Esc</kbd> cancel
+          {uploading ? (
+            <span class="gip-upload-status">Uploading {uploading === 1 ? '1 file' : `${uploading} files`}…</span>
+          ) : (
+            <>
+              <kbd>/</kbd> commands · <kbd>[]</kbd> checklist · <kbd>{MOD}</kbd>+<kbd>Enter</kbd> save · <kbd>Esc</kbd> cancel · drop or paste files to attach
+            </>
+          )}
         </span>
         <span class="gip-actions">
           <button type="button" class="gip-btn" onClick={cancel} disabled={saving}>Cancel</button>
-          <button type="button" class="gip-btn gip-btn-primary" onClick={() => void save()} disabled={saving || !ready}>
-            {saving ? 'Saving…' : target.kind === 'issue' ? 'Update description' : 'Update comment'}
+          <button type="button" class="gip-btn gip-btn-primary" onClick={() => void save()} disabled={saving || !ready || uploading > 0}>
+            {saving ? 'Saving…' : uploading ? 'Uploading…' : target.kind === 'issue' ? 'Update description' : 'Update comment'}
           </button>
         </span>
       </div>

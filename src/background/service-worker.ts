@@ -117,6 +117,11 @@ async function handle(req: Request): Promise<unknown> {
       return act(req.action);
     case 'testNotifToken':
       return testNotifToken(req.token);
+    case 'getRepoId': {
+      const repo = await (await client()).getRepo(req.ref);
+      if (!repo.id) throw new Error('Could not find this repository');
+      return repo.id;
+    }
     case 'getRepoOptions': {
       const key = `${req.ref.owner}/${req.ref.repo}`;
       const hit = optionsCache.get(key);

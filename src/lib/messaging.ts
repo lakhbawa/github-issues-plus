@@ -22,6 +22,7 @@ export type Request =
   | { type: 'updateBody'; ref: IssueRef; target: EditTarget; body: string }
   | { type: 'renderMarkdown'; ref: IssueRef; text: string }
   | { type: 'getRepoOptions'; ref: IssueRef }
+  | { type: 'getRepoId'; ref: IssueRef }
   | { type: 'testToken'; token?: string }
   | { type: 'hasToken' }
   | { type: 'openOptions' }
@@ -44,6 +45,7 @@ export type ResponseData = {
   updateBody: BodyDoc;
   renderMarkdown: string;
   getRepoOptions: RepoOptions;
+  getRepoId: number;
   testToken: User;
   hasToken: boolean;
   openOptions: true;
