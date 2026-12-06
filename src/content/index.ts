@@ -10,7 +10,7 @@ import { friendlyError, rpc, type BodyDoc, type EditTarget } from '../lib/messag
 import { DEFAULT_SETTINGS, getSettings, type Settings } from '../lib/storage';
 import { SEL, decodeTarget, encodeTarget, queryFirst, resolveTarget, targetKey, taskCheckboxes } from './dom';
 import { CORE_CSS, injectStyle, toast, upsertProgress } from './ui';
-import { ACTIVITY_TABS_CSS, loadActivityTab, syncActivityTabs } from './activity-tabs';
+import { ACTIVITY_TABS_CSS, loadActivityTab, resetActivityTab, syncActivityTabs } from './activity-tabs';
 
 type EditorModule = typeof import('./lazy/editor');
 type QuickEditModule = typeof import('./lazy/quick-edit');
@@ -78,6 +78,7 @@ function scan() {
   ref = current;
   injectStyle('gip-core-css', CORE_CSS);
   if (settings.activityTabs) injectStyle('gip-activity-css', ACTIVITY_TABS_CSS);
+  if (changed) resetActivityTab();
   syncActivityTabs(settings.activityTabs);
   if (settings.clickToEdit || settings.richComposer) preloadEditorWhenIdle();
   // Opening an issue in the Projects pane is an explicit action: fetch its description now,
@@ -446,7 +447,7 @@ function onFocusIn(e: FocusEvent) {
 
 async function init() {
   settings = await getSettings().catch(() => DEFAULT_SETTINGS);
-  if (settings.activityTabs) await loadActivityTab();
+  if (settings.activityTabs) await loadActivityTab(settings.defaultActivityTab);
   window.addEventListener('click', onClick, true);
   window.addEventListener('pointerover', onPointerOver, { passive: true });
   window.addEventListener('focusin', onFocusIn, true);

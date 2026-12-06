@@ -16,7 +16,7 @@ button.link{border:0;background:none;color:var(--accent)}
 .pill{font-weight:600}.pill.ok{color:var(--ok)}
 .status{margin:12px 0 0}.status.ok{color:var(--ok)}.status.error{color:var(--err)}.status.info{color:var(--muted)}
 .feature{display:flex;gap:10px;align-items:flex-start;padding:8px 0;cursor:pointer}
-.feature input{margin-top:3px}.feature small{display:block;color:var(--muted)}
+.feature input{margin-top:3px}.sub-setting{display:flex;align-items:center;gap:8px;margin:0 0 8px 24px;font-size:13px}.sub-setting select{font:inherit;padding:2px 6px;border-radius:6px}.feature small{display:block;color:var(--muted)}
 .keys{padding-left:18px}
 kbd{font:11px ui-monospace,SFMono-Regular,Menlo,monospace;padding:1px 5px;border:1px solid var(--border);border-bottom-width:2px;border-radius:4px}
 body.popup main{width:300px;padding:16px}

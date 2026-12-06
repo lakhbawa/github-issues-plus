@@ -30,19 +30,33 @@ html[data-gip-tab="history"] ${TIMELINE}>li:has(${COMMENT}){display:none!importa
 .gip-tabs-empty{margin:16px 0 0;color:var(--fgColor-muted,#59636e)}
 `;
 
+/** The tab an issue opens on: the configured default, or the last one used in 'last' mode. */
 let saved: ActivityTab = 'comments';
 let current: ActivityTab = saved;
+let rememberLast = false;
 let lastHash = '';
 
-export async function loadActivityTab(): Promise<void> {
+export async function loadActivityTab(defaultTab: ActivityTab | 'last'): Promise<void> {
+  rememberLast = defaultTab === 'last';
+  if (!rememberLast) {
+    saved = current = defaultTab as ActivityTab;
+    return;
+  }
   const res = await chrome.storage.local.get(STORAGE_KEY).catch(() => ({}) as Record<string, unknown>);
   const v = (res as Record<string, unknown>)[STORAGE_KEY];
   if (v === 'all' || v === 'comments' || v === 'history') saved = current = v;
 }
 
+/** A different issue was opened: start it on the default tab. */
+export function resetActivityTab() {
+  current = saved;
+  lastHash = '';
+}
+
 function select(tab: ActivityTab, persist: boolean) {
   current = tab;
-  if (persist) {
+  // With a fixed default, switching tabs only lasts until the next issue is opened.
+  if (persist && rememberLast) {
     saved = tab;
     chrome.storage.local.set({ [STORAGE_KEY]: tab }).catch(() => {});
   }

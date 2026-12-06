@@ -14,7 +14,7 @@ A Chrome extension that makes editing GitHub issues feel like Jira:
   - Boxes can be ticked **without opening the editor**; each tick saves straight away.
 - **Checklist progress bar**: shows "3 / 7 done" above the description, and above comments with two or more items.
 - **Rich new-comment box**: the "Add a comment" box gets the same live editor and checklists. GitHub's Comment button, uploads and drafts keep working (switch off in options, or per box with *Use plain markdown*).
-- **Comments / History tabs**: the timeline is split into *All*, *Comments* and *History* tabs, like Jira. Your choice is remembered, and links to a comment always show it.
+- **Comments / History tabs**: the timeline is split into *All*, *Comments* and *History* tabs, like Jira. Choose which tab issues open on in options (Comments by default, or *Last used tab*). Links to a comment always show it.
 - **Inline title editing**: click the title to rename the issue.
 - **Sidebar quick edit**: one keyboard-driven popover for labels, assignees and milestone (on issue pages; in Projects, GitHub's panel sidebar already covers this).
 

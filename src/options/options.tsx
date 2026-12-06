@@ -6,7 +6,16 @@ import { DEFAULT_SETTINGS, getSettings, getToken, setSettings, setToken, type Se
 const TOKEN_URL =
   'https://github.com/settings/personal-access-tokens/new?name=GitHub%20Issues%20Plus&description=Inline%20issue%20editing&issues=write';
 
-const FEATURES: { key: keyof Settings; label: string; help: string }[] = [
+type BoolKey = { [K in keyof Settings]: Settings[K] extends boolean ? K : never }[keyof Settings];
+
+const TAB_CHOICES: { value: Settings['defaultActivityTab']; label: string }[] = [
+  { value: 'comments', label: 'Comments' },
+  { value: 'all', label: 'All' },
+  { value: 'history', label: 'History' },
+  { value: 'last', label: 'Last used tab' },
+];
+
+const FEATURES: { key: BoolKey; label: string; help: string }[] = [
   { key: 'clickToEdit', label: 'Click to edit', help: 'Click the issue description or any comment to edit it in place.' },
   { key: 'viewModeCheckboxes', label: 'Tick checklists without editing', help: 'Ticking a box saves straight away.' },
   { key: 'progressBar', label: 'Checklist progress bar', help: 'Shows "3 / 7 done" above bodies that contain checklists.' },
@@ -58,11 +67,11 @@ function Options() {
     setStatus({ kind: 'info', text: 'Token removed.' });
   }
 
-  async function toggle(key: keyof Settings) {
-    const next = { ...settings, [key]: !settings[key] };
+  async function save(next: Settings) {
     setLocal(next);
     await setSettings(next);
   }
+  const toggle = (key: BoolKey) => save({ ...settings, [key]: !settings[key] });
 
   return (
     <main>
@@ -104,13 +113,28 @@ function Options() {
       <section>
         <h2>2. Features</h2>
         {FEATURES.map((f) => (
-          <label class="feature" key={f.key}>
-            <input type="checkbox" checked={settings[f.key]} onChange={() => toggle(f.key)} />
-            <span>
-              <b>{f.label}</b>
-              <small>{f.help}</small>
-            </span>
-          </label>
+          <div key={f.key}>
+            <label class="feature">
+              <input type="checkbox" checked={settings[f.key]} onChange={() => toggle(f.key)} />
+              <span>
+                <b>{f.label}</b>
+                <small>{f.help}</small>
+              </span>
+            </label>
+            {f.key === 'activityTabs' && settings.activityTabs && (
+              <label class="sub-setting">
+                Open issues on
+                <select
+                  value={settings.defaultActivityTab}
+                  onChange={(e) => save({ ...settings, defaultActivityTab: (e.target as HTMLSelectElement).value as Settings['defaultActivityTab'] })}
+                >
+                  {TAB_CHOICES.map((c) => (
+                    <option key={c.value} value={c.value}>{c.label}</option>
+                  ))}
+                </select>
+              </label>
+            )}
+          </div>
         ))}
         <p class="muted">Changes apply the next time a GitHub page loads.</p>
       </section>

@@ -6,6 +6,8 @@ export interface Settings {
   viewModeCheckboxes: boolean;
   richComposer: boolean;
   activityTabs: boolean;
+  /** Tab shown when an issue opens; 'last' reopens whichever tab was used last. */
+  defaultActivityTab: 'comments' | 'all' | 'history' | 'last';
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -16,6 +18,7 @@ export const DEFAULT_SETTINGS: Settings = {
   viewModeCheckboxes: true,
   richComposer: true,
   activityTabs: true,
+  defaultActivityTab: 'comments',
 };
 
 export async function getToken(): Promise<string | null> {
