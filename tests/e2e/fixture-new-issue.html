@@ -1,0 +1,26 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>New issue · acme/app</title></head>
+<body>
+  <main>
+    <h1>Create new issue</h1>
+    <div data-testid="issue-create-pane-container">
+      <input aria-label="Title" placeholder="Title">
+      <span class="prc-components-TextInputBaseWrapper-x"><textarea aria-label="Markdown value" placeholder="Type your description here…">## Steps
+
+- [ ] 
+
+## Notes
+</textarea></span>
+      <button id="create">Create</button>
+    </div>
+  </main>
+  <script>
+    // Stand-in for GitHub's React form: remembers what the textarea says.
+    const ta = document.querySelector('textarea');
+    window.formValue = ta.value;
+    ta.addEventListener('input', () => { window.formValue = ta.value; });
+    ta.addEventListener('keydown', (e) => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') window.submitted = ta.value; });
+  </script>
+</body>
+</html>

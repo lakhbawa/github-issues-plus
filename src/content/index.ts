@@ -84,6 +84,7 @@ function scan() {
     injectStyle('gip-find-css', FIND_CSS);
     ensureFindBox((host, text) => void loadSearch().then((m) => m.mountSearch(host, text)));
   }
+  if (settings.richComposer) scanComposers();
   const current = parseIssueRef(location.href);
   if (!current) {
     ref = null;
@@ -133,14 +134,6 @@ function scan() {
   // In Projects, GitHub's own pane sidebar already edits labels, assignees and fields.
   if (settings.quickEdit && !onProjectsPage()) ensureQuickEditButton();
   else document.querySelectorAll('.gip-quick-btn').forEach((b) => b.remove());
-  if (settings.richComposer) {
-    for (const ta of document.querySelectorAll<HTMLTextAreaElement>(`${SEL.composerTextarea}`)) {
-      if (ta.dataset.gipComposer === undefined) {
-        ta.dataset.gipComposer = 'ready';
-        composerObserver.observe(ta);
-      }
-    }
-  }
 }
 
 let scanTimer = 0;
@@ -443,14 +436,36 @@ function onPointerDown(e: PointerEvent) {
   if (body && ref && e.button === 0) prefetch(ref, body);
 }
 
-// ---------- rich new-comment box ----------
-/** Swaps GitHub's comment textarea for the live editor. */
+// ---------- rich new-comment / new-issue box ----------
+/** A new-issue description box: the /issues/new page, or GitHub's "Create … issue" dialog. */
+function isCreateIssueBox(ta: HTMLTextAreaElement): boolean {
+  if (!ta.matches(SEL.createIssueTextarea)) return false;
+  if (ta.closest('[data-testid="issue-create-pane-container"]')) return true;
+  const dialog = ta.closest('[role="dialog"]');
+  const heading = dialog?.querySelector('h1, h2, h3, [class*="Title"]')?.textContent ?? dialog?.getAttribute('aria-label') ?? '';
+  return /create (new )?issue/i.test(heading);
+}
+
+/** Marks comment and new-issue boxes; each is swapped for the editor when it nears the viewport. */
+function scanComposers() {
+  for (const ta of document.querySelectorAll<HTMLTextAreaElement>(`${SEL.composerTextarea}, ${SEL.createIssueTextarea}`)) {
+    if (ta.dataset.gipComposer !== undefined) continue;
+    const kind = ta.matches(SEL.composerTextarea) ? 'comment' : isCreateIssueBox(ta) ? 'issue' : null;
+    if (!kind) continue;
+    ta.dataset.gipComposer = 'ready';
+    ta.dataset.gipComposerKind = kind;
+    composerObserver.observe(ta);
+  }
+}
+
+/** Swaps GitHub's textarea for the live editor. */
 function enhanceComposer(ta: HTMLTextAreaElement, focus: boolean) {
-  if (!ref || !settings.richComposer || ta.dataset.gipComposer !== 'ready') return;
+  if (!settings.richComposer || ta.dataset.gipComposer !== 'ready') return;
   composerObserver.unobserve(ta);
   ta.dataset.gipComposer = 'loading';
+  const kind = ta.dataset.gipComposerKind === 'issue' ? 'issue' : 'comment';
   loadEditor()
-    .then((m) => m.mountComposer(ta, { focus: focus || document.activeElement === ta }))
+    .then((m) => m.mountComposer(ta, { focus: focus || document.activeElement === ta, kind }))
     .catch((err) => {
       ta.dataset.gipComposer = 'off';
       toast(friendlyError(err), 'error');

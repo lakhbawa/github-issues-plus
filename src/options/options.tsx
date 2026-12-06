@@ -36,7 +36,7 @@ const FEATURES: { key: BoolKey; label: string; help: string }[] = [
   { key: 'viewModeCheckboxes', label: 'Tick checklists without editing', help: 'Ticking a box saves straight away.' },
   { key: 'progressBar', label: 'Checklist progress bar', help: 'Shows "3 / 7 done" above bodies that contain checklists.' },
   { key: 'inlineTitle', label: 'Inline title editing', help: 'Click the title to rename the issue.' },
-  { key: 'richComposer', label: 'Rich new-comment box', help: 'The new-comment box gets the same live editor and checklists.' },
+  { key: 'richComposer', label: 'Rich comment and new-issue box', help: 'The new-comment box and the new-issue description (page and dialog) get the same live editor and checklists.' },
   { key: 'activityTabs', label: 'Comments / History tabs', help: 'Splits the issue timeline into All, Comments and History tabs, like Jira.' },
   { key: 'issueSearch', label: 'Find issue box', help: 'Instant search by title or #number on Issues lists, Projects boards and in the toolbar popup.' },
   { key: 'quickEdit', label: 'Sidebar quick edit', help: 'One popover for labels, assignees and milestone.' },

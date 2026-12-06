@@ -22,6 +22,8 @@ export const SEL = {
   titleEditButton: '[data-testid="edit-issue-title-button"]',
   /** New-comment box (React UI and classic). */
   composerTextarea: '[data-testid="comment-composer"] textarea, textarea#new_comment_field',
+  /** New-issue description: the /issues/new page, and the "Create new issue" dialog (checked by heading). */
+  createIssueTextarea: '[data-testid="issue-create-pane-container"] textarea, [role="dialog"] textarea[aria-label="Markdown value"]',
   taskCheckbox: 'input.task-list-item-checkbox, li.task-list-item > input[type="checkbox"], li.task-list-item > p > input[type="checkbox"]',
   /** Places where a .markdown-body is not a rendered comment (previews, editors, our own UI). */
   notABody: 'form, [contenteditable="true"], .gip-root, .js-preview-body, [data-testid="markdown-editor-preview"]',

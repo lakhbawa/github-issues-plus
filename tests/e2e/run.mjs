@@ -123,6 +123,7 @@ const apiBase = `http://127.0.0.1:${server.address().port}`;
 execFileSync('node', ['scripts/build.mjs'], { cwd: root, env: { ...process.env, GIP_OUT: 'dist-e2e', GIP_API_BASE: apiBase }, stdio: 'inherit' });
 const extPath = join(root, 'dist-e2e');
 const fixture = readFileSync(join(root, 'tests', 'e2e', 'fixture-issue.html'), 'utf8');
+const newIssueFixture = readFileSync(join(root, 'tests', 'e2e', 'fixture-new-issue.html'), 'utf8');
 
 // ---------- browser ----------
 const userDataDir = mkdtempSync(join(tmpdir(), 'gip-e2e-'));
@@ -131,7 +132,9 @@ const context = await chromium.launchPersistentContext(userDataDir, {
   headless: true,
   args: [`--disable-extensions-except=${extPath}`, `--load-extension=${extPath}`],
 });
-await context.route('https://github.com/**', (route) => route.fulfill({ status: 200, contentType: 'text/html', body: fixture }));
+await context.route('https://github.com/**', (route) =>
+  route.fulfill({ status: 200, contentType: 'text/html', body: /\/issues\/new(\?|$)/.test(route.request().url()) ? newIssueFixture : fixture }),
+);
 await context.route('https://avatars.githubusercontent.com/**', (route) => route.fulfill({ status: 200, body: '' }));
 
 let sw = context.serviceWorkers()[0];
@@ -279,6 +282,22 @@ try {
   });
 
   // ---------- notifications ----------
+  await step('new-issue page: rich description box, template checklist, Ctrl/⌘+Enter creates', async () => {
+    const np = await context.newPage();
+    np.on('pageerror', (e) => errors.push(e));
+    await np.goto('https://github.com/acme/app/issues/new');
+    const pm = np.locator('.gip-composer .ProseMirror');
+    await pm.waitFor({ timeout: 5000 });
+    assert.match(await np.locator('.gip-composer .gip-hint').textContent(), /Enter create/);
+    // The template's empty "- [ ]" is a real checkbox, and the template is left as-is until edited.
+    await np.locator('.gip-composer ul[data-type="taskList"] li p').first().click();
+    assert.equal(await np.evaluate(() => window.formValue), '## Steps\n\n- [ ] \n\n## Notes\n');
+    await np.keyboard.type('reproduce it');
+    await np.keyboard.press(`${mod}+Enter`);
+    assert.equal(await np.evaluate(() => window.submitted), '## Steps\n\n- [ ] reproduce it\n\n## Notes');
+    await np.close();
+  });
+
   state.threads = [thread('t1', 'mention'), thread('t2', 'subscribed'), thread('t3', 'ci_activity', { subject: { title: 'CI run', url: null, latest_comment_url: null, type: 'CheckSuite' } })];
 
   await step('notifications token connects (classic token required)', async () => {

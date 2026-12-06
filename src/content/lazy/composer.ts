@@ -11,9 +11,41 @@ import { EDITOR_CSS } from './editor-css';
 import { buildExtensions, getMarkdown } from './extensions';
 
 const POLL_MS = 250;
+
+/**
+ * Issue templates often hold an empty "- [ ]" to fill in. Markdown (and GitHub's preview) show
+ * that as a bullet reading "[ ]"; turn bullet lists made only of such items into real, empty
+ * checklist items, which save back as "- [ ]". Returns whether anything changed.
+ */
+export function emptyTasksToChecklists(editor: Editor): boolean {
+  const { state } = editor;
+  const { taskList, taskItem, paragraph } = state.schema.nodes;
+  if (!taskList || !taskItem || !paragraph) return false;
+  const tr = state.tr;
+  state.doc.descendants((node, pos) => {
+    if (node.type.name !== 'bulletList') return true;
+    const checked: boolean[] = [];
+    let ok = node.childCount > 0;
+    node.forEach((li) => {
+      const m = /^\[( |x|X)\]$/.exec(li.textContent.trim());
+      if (!m || li.childCount !== 1) ok = false;
+      else checked.push(m[1] !== ' ');
+    });
+    if (ok) {
+      const list = taskList.create(null, checked.map((c) => taskItem.create({ checked: c }, paragraph.create())));
+      tr.replaceWith(tr.mapping.map(pos), tr.mapping.map(pos + node.nodeSize), list);
+    }
+    return false;
+  });
+  if (!tr.docChanged) return false;
+  tr.setMeta('addToHistory', false);
+  editor.view.dispatch(tr);
+  return true;
+}
 const isMac = navigator.platform.toUpperCase().includes('MAC');
 
-export function mountComposer(ta: HTMLTextAreaElement, opts: { focus?: boolean } = {}) {
+export function mountComposer(ta: HTMLTextAreaElement, opts: { focus?: boolean; kind?: 'comment' | 'issue' } = {}) {
+  const isIssue = opts.kind === 'issue';
   if (ta.dataset.gipComposer === 'on' || !ta.isConnected) return;
   injectStyle('gip-editor-css', EDITOR_CSS);
   ta.dataset.gipComposer = 'on';
@@ -28,7 +60,7 @@ export function mountComposer(ta: HTMLTextAreaElement, opts: { focus?: boolean }
   const mount = document.createElement('div');
   const footer = document.createElement('div');
   footer.className = 'gip-composer-footer';
-  footer.innerHTML = `<span class="gip-hint"><kbd>[]</kbd> checklist · <kbd>Tab</kbd> indent · <kbd>${isMac ? '⌘' : 'Ctrl'}</kbd>+<kbd>Enter</kbd> comment</span>`;
+  footer.innerHTML = `<span class="gip-hint"><kbd>[]</kbd> checklist · <kbd>Tab</kbd> indent · <kbd>${isMac ? '⌘' : 'Ctrl'}</kbd>+<kbd>Enter</kbd> ${isIssue ? 'create' : 'comment'}</span>`;
   const rawBtn = document.createElement('button');
   rawBtn.type = 'button';
   rawBtn.className = 'gip-btn gip-btn-link';
@@ -38,8 +70,10 @@ export function mountComposer(ta: HTMLTextAreaElement, opts: { focus?: boolean }
   hidden.before(host);
 
   let lastSynced = ta.value;
+  /** True while we restyle content GitHub put there; that must not rewrite its textarea. */
+  let quiet = false;
   const pushToTextarea = (md: string) => {
-    if (md === ta.value) return;
+    if (quiet || md === ta.value) return;
     ta.value = md;
     lastSynced = md;
     ta.dispatchEvent(new Event('input', { bubbles: true }));
@@ -61,15 +95,25 @@ export function mountComposer(ta: HTMLTextAreaElement, opts: { focus?: boolean }
 
   const editor = new Editor({
     element: mount,
-    extensions: buildExtensions(ta.placeholder || 'Leave a comment'),
+    extensions: buildExtensions(ta.placeholder || (isIssue ? 'Add a description' : 'Leave a comment')),
     content: ta.value,
     editorProps: {
-      attributes: { class: 'markdown-body gip-prose gip-composer-prose', 'aria-label': 'Comment', spellcheck: 'true' },
+      attributes: { class: 'markdown-body gip-prose gip-composer-prose', 'aria-label': isIssue ? 'Description' : 'Comment', spellcheck: 'true' },
       handlePaste: (_v, e) => forwardFiles('paste', e.clipboardData?.files),
       handleDrop: (_v, e) => forwardFiles('drop', (e as DragEvent).dataTransfer?.files),
     },
     onUpdate: ({ editor }) => pushToTextarea(editor.isEmpty ? '' : getMarkdown(editor)),
   });
+
+  const tidy = () => {
+    quiet = true;
+    try {
+      emptyTasksToChecklists(editor);
+    } finally {
+      quiet = false;
+    }
+  };
+  tidy();
 
   host.addEventListener('keydown', (e) => {
     // Ctrl/⌘+Enter: let GitHub's own handler on the textarea post the comment.
@@ -92,6 +136,7 @@ export function mountComposer(ta: HTMLTextAreaElement, opts: { focus?: boolean }
     if (ta.value !== lastSynced) {
       lastSynced = ta.value;
       editor.commands.setContent(ta.value, { emitUpdate: false });
+      tidy();
     }
   }, POLL_MS);
 
