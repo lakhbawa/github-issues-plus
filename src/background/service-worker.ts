@@ -2,6 +2,7 @@ import { GitHubClient, GitHubError } from '../lib/github-api';
 import type { IssueRef } from '../lib/issue-context';
 import type { BodyDoc, RepoOptions, Request, Result } from '../lib/messaging';
 import { getToken } from '../lib/storage';
+import { act, poll, startNotifications, testNotifToken } from './notifications';
 
 const OPTIONS_TTL = 5 * 60 * 1000;
 const optionsCache = new Map<string, { at: number; data: RepoOptions }>();
@@ -104,6 +105,13 @@ async function handle(req: Request): Promise<unknown> {
     }
     case 'renderMarkdown':
       return (await client()).renderMarkdown(req.ref, req.text);
+    case 'notifRefresh':
+      await poll(!!req.force);
+      return true;
+    case 'notifAction':
+      return act(req.action);
+    case 'testNotifToken':
+      return testNotifToken(req.token);
     case 'getRepoOptions': {
       const key = `${req.ref.owner}/${req.ref.repo}`;
       const hit = optionsCache.get(key);
@@ -152,3 +160,5 @@ chrome.runtime.onInstalled.addListener(async (details) => {
     await chrome.runtime.openOptionsPage();
   }
 });
+
+startNotifications();

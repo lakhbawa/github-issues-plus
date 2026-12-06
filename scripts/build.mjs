@@ -36,7 +36,7 @@ const configs = [
   // Loaded on demand with import(chrome.runtime.getURL(...)). Shared code goes to chunks/.
   {
     ...common,
-    entryPoints: { editor: 'src/content/lazy/editor.tsx', 'quick-edit': 'src/content/lazy/quick-edit.tsx' },
+    entryPoints: { editor: 'src/content/lazy/editor.tsx', 'quick-edit': 'src/content/lazy/quick-edit.tsx', notifications: 'src/content/lazy/notifications.tsx' },
     outdir: join(dist, 'lazy'),
     format: 'esm',
     splitting: true,

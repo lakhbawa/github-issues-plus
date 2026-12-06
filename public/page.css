@@ -21,3 +21,10 @@ button.link{border:0;background:none;color:var(--accent)}
 kbd{font:11px ui-monospace,SFMono-Regular,Menlo,monospace;padding:1px 5px;border:1px solid var(--border);border-bottom-width:2px;border-radius:4px}
 body.popup main{width:300px;padding:16px}
 body.popup h1{font-size:16px}
+h3{font-size:13px;margin:16px 0 4px}
+.muted-repos{padding-left:18px;margin:4px 0}
+.popup-status{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 16px;font-size:12px}
+body.popup.has-notifs{width:440px}
+.popup-notifs{display:flex;flex-direction:column;height:580px}
+.popup-notifs>.gipn{flex:1;max-height:none}
+.popup-notifs .popup-status{border-top:1px solid var(--border)}

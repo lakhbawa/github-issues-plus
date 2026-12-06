@@ -25,7 +25,21 @@ const state = {
   },
   canPush: false,
   patches: [],
+  // Notifications API (filled in once the server knows its own address).
+  threads: [],
+  notifModified: 'Sun, 06 Dec 2026 10:00:00 GMT',
+  notif304: 0,
+  notifReads: [],
 };
+const thread = (id, reason, extra = {}) => ({
+  id,
+  unread: true,
+  reason,
+  updated_at: new Date().toISOString(),
+  subject: { title: `Thread ${id}`, url: `${apiBase}/repos/acme/app/issues/1`, latest_comment_url: `${apiBase}/repos/acme/app/issues/comments/2003`, type: 'Issue' },
+  repository: { full_name: 'acme/app', html_url: 'https://github.com/acme/app' },
+  ...extra,
+});
 let clock = 1;
 const stamp = () => `2026-01-01T00:00:${String(clock++).padStart(2, '0')}Z`;
 
@@ -52,9 +66,29 @@ const server = createServer((req, res) => {
       res.writeHead(code, { 'Content-Type': type, 'Access-Control-Allow-Origin': '*' });
       res.end(type === 'application/json' ? JSON.stringify(data) : data);
     };
-    if (req.headers.authorization !== 'Bearer test-token') return send(401, { message: 'Bad credentials' });
+    const auth = req.headers.authorization;
+    if (auth !== 'Bearer test-token' && auth !== 'Bearer notif-token') return send(401, { message: 'Bad credentials' });
     const url = new URL(req.url, 'http://x');
     const p = url.pathname;
+    if (p === '/notifications' && req.method === 'GET') {
+      if (auth !== 'Bearer notif-token') return send(403, { message: 'Resource not accessible by personal access token' });
+      if (req.headers['if-modified-since'] === state.notifModified) {
+        state.notif304++;
+        res.writeHead(304, { 'Last-Modified': state.notifModified });
+        return res.end();
+      }
+      const all = url.searchParams.get('all') === 'true';
+      res.writeHead(200, { 'Content-Type': 'application/json', 'Last-Modified': state.notifModified, 'X-Poll-Interval': '60' });
+      return res.end(JSON.stringify(state.threads.filter((t) => all || t.unread)));
+    }
+    const nt = /^\/notifications\/threads\/([^/]+)$/.exec(p);
+    if (nt) {
+      const t = state.threads.find((x) => x.id === nt[1]);
+      if (t && req.method === 'PATCH') (t.unread = false), state.notifReads.push(t.id);
+      if (req.method === 'DELETE') state.threads = state.threads.filter((x) => x.id !== nt[1]);
+      res.writeHead(req.method === 'PATCH' ? 205 : 204);
+      return res.end();
+    }
     if (req.method === 'GET' && p === '/user') return send(200, { login: 'me', avatar_url: '' });
     if (req.method === 'GET' && p === '/repos/acme/app') return send(200, { permissions: { push: state.canPush } });
     if (p === '/repos/acme/app/issues/1') {
@@ -230,6 +264,70 @@ try {
     await page.keyboard.press(`${mod}+Enter`);
     await waitFor(() => Array.isArray(lastPatch()?.body.labels));
     assert.deepEqual(lastPatch().body.labels, ['bug']);
+  });
+
+  // ---------- notifications ----------
+  state.threads = [thread('t1', 'mention'), thread('t2', 'subscribed'), thread('t3', 'ci_activity', { subject: { title: 'CI run', url: null, latest_comment_url: null, type: 'CheckSuite' } })];
+
+  await step('notifications token connects (classic token required)', async () => {
+    await options.bringToFront();
+    const input = options.locator('input[placeholder="ghp_…"]');
+    await input.fill('test-token'); // fine-grained-style token: the notifications API refuses it
+    await input.press('Enter');
+    await options.getByText('classic token with the "notifications" scope').waitFor({ timeout: 5000 });
+    await input.fill('notif-token');
+    await input.press('Enter');
+    await options.getByText('Notifications connected for @me').waitFor({ timeout: 5000 });
+  });
+
+  await step('bell in the header shows 1 Direct; toolbar badge says 1', async () => {
+    await page.bringToFront();
+    await page.reload();
+    await page.locator('.gip-bell .gip-bell-count', { hasText: '1' }).waitFor({ timeout: 8000 });
+    assert.equal(await sw.evaluate(() => chrome.action.getBadgeText({})), '1');
+  });
+
+  await step('panel: mention in Direct with who said what, watch in Watching, CI hidden', async () => {
+    await page.locator('.gip-bell').click();
+    const rows = page.locator('.gipn-row');
+    await rows.first().waitFor({ timeout: 5000 });
+    assert.equal(await rows.count(), 1);
+    await page.locator('.gipn-row .gipn-snippet', { hasText: '@other: Someone else wrote this' }).waitFor({ timeout: 5000 });
+    await page.locator('.gipn-tab', { hasText: 'Watching' }).click();
+    assert.deepEqual(await rows.locator('.gipn-title').allTextContents(), ['Thread t2']);
+    assert.equal(await page.locator('.gipn', { hasText: 'CI run' }).count(), 0);
+    await page.locator('.gipn-tab', { hasText: 'Direct' }).click();
+    // GIP_SHOTS=dir saves a picture of the panel for visual review.
+    if (process.env.GIP_SHOTS) await page.locator('.gipn-pop').screenshot({ path: join(process.env.GIP_SHOTS, 'panel.png') });
+  });
+
+  await step('reopening polls with If-Modified-Since and gets a free 304', async () => {
+    const before = state.notif304;
+    await page.keyboard.press('Escape');
+    await page.locator('.gipn-pop').waitFor({ state: 'detached', timeout: 3000 });
+    await page.locator('.gip-bell').click();
+    await waitFor(() => state.notif304 > before);
+  });
+
+  await step('mark as read updates GitHub, the bell and the badge', async () => {
+    const row = page.locator('.gipn-row').first();
+    await row.hover();
+    await row.getByRole('button', { name: 'Mark as read' }).click();
+    await waitFor(() => state.notifReads.includes('t1'));
+    await page.locator('.gip-bell .gip-bell-count').waitFor({ state: 'detached', timeout: 3000 });
+    assert.equal(await sw.evaluate(() => chrome.action.getBadgeText({})), '');
+  });
+
+  await step('a new @mention raises a desktop alert', async () => {
+    state.threads.unshift(thread('t4', 'mention'));
+    state.notifModified = 'Sun, 06 Dec 2026 11:00:00 GMT';
+    await options.evaluate(() => chrome.runtime.sendMessage({ type: 'notifRefresh', force: true }));
+    let ids = [];
+    for (let i = 0; i < 40 && !ids.includes('gipn:t4'); i++) {
+      ids = Object.keys(await sw.evaluate(() => new Promise((r) => chrome.notifications.getAll(r))));
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    assert.ok(ids.includes('gipn:t4'), `alerts: ${ids}`);
   });
 
   await step('no page errors', async () => {

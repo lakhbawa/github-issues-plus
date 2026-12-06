@@ -10,6 +10,7 @@ import { friendlyError, rpc, type BodyDoc, type EditTarget } from '../lib/messag
 import { DEFAULT_SETTINGS, getSettings, type Settings } from '../lib/storage';
 import { SEL, decodeTarget, encodeTarget, queryFirst, resolveTarget, targetKey, taskCheckboxes } from './dom';
 import { CORE_CSS, injectStyle, toast, upsertProgress } from './ui';
+import { BELL_CSS, ensureBell, HIDE_GITHUB_INBOX_CSS } from './bell';
 import { ACTIVITY_TABS_CSS, loadActivityTab, resetActivityTab, syncActivityTabs } from './activity-tabs';
 
 type EditorModule = typeof import('./lazy/editor');
@@ -36,6 +37,9 @@ function preloadEditorWhenIdle() {
 }
 
 const onProjectsPage = () => /^\/(?:users|orgs)\/[^/]+\/projects\//.test(location.pathname);
+type NotifModule = typeof import('./lazy/notifications');
+let notifMod: Promise<NotifModule> | null = null;
+const loadNotifications = () => (notifMod ??= import(/* @vite-ignore */ chrome.runtime.getURL('lazy/notifications.js')));
 const loadQuickEdit = () => (quickMod ??= import(/* @vite-ignore */ chrome.runtime.getURL('lazy/quick-edit.js')));
 
 // ---------- body documents (prefetched on hover, short-lived) ----------
@@ -59,6 +63,10 @@ function forgetDoc(r: IssueRef, target: EditTarget) {
 
 // ---------- scanning ----------
 function scan() {
+  if (settings.notifications) {
+    injectStyle('gip-bell-css', BELL_CSS + (settings.notifHideGitHubInbox ? HIDE_GITHUB_INBOX_CSS : ''));
+    ensureBell((bell) => void loadNotifications().then((m) => m.toggleNotifPanel(bell)));
+  }
   const current = parseIssueRef(location.href);
   if (!current) {
     ref = null;

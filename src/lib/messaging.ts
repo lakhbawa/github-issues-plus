@@ -1,5 +1,6 @@
 import type { IssueRef } from './issue-context';
 import type { Issue, IssuePatch, Label, Milestone, User } from './github-api';
+import type { NotifAction } from './notifications';
 
 /** What a body editor edits: the issue description or one comment. */
 export type EditTarget = { kind: 'issue' } | { kind: 'comment'; id: number };
@@ -22,7 +23,10 @@ export type Request =
   | { type: 'getRepoOptions'; ref: IssueRef }
   | { type: 'testToken'; token?: string }
   | { type: 'hasToken' }
-  | { type: 'openOptions' };
+  | { type: 'openOptions' }
+  | { type: 'notifRefresh'; force?: boolean }
+  | { type: 'notifAction'; action: NotifAction }
+  | { type: 'testNotifToken'; token: string };
 
 export interface RepoOptions {
   labels: Label[];
@@ -40,6 +44,9 @@ export type ResponseData = {
   testToken: User;
   hasToken: boolean;
   openOptions: true;
+  notifRefresh: true;
+  notifAction: true;
+  testNotifToken: { login: string };
 };
 
 export type Result<T> = { ok: true; data: T } | { ok: false; error: string; status?: number };

@@ -41,6 +41,12 @@ export interface IssuePatch {
   milestone?: number | null;
 }
 
+export interface PullRequest extends Issue {
+  merged_at: string | null;
+  draft?: boolean;
+  state: string;
+}
+
 export class GitHubError extends Error {
   constructor(message: string, public status: number) {
     super(message);
@@ -78,6 +84,73 @@ export class GitHubClient {
     }
     if (accept === 'text/html') return (await res.text()) as T;
     return (await res.json()) as T;
+  }
+
+  /** GET that also returns headers and passes a 304 through (conditional notification polling). */
+  private async getRaw<T>(path: string, headers: Record<string, string> = {}): Promise<{ status: number; headers: Headers; data: T | null }> {
+    const res = await fetch(API + path, {
+      headers: { Accept: 'application/vnd.github+json', Authorization: `Bearer ${this.token}`, 'X-GitHub-Api-Version': '2022-11-28', ...headers },
+      cache: 'no-store',
+    });
+    if (res.status === 304) return { status: 304, headers: res.headers, data: null };
+    if (!res.ok) {
+      let message = `GitHub API error ${res.status}`;
+      try {
+        const j = await res.json();
+        if (j?.message) message = j.message;
+      } catch {
+        /* ignore */
+      }
+      throw new GitHubError(message, res.status);
+    }
+    return { status: res.status, headers: res.headers, data: (await res.json()) as T };
+  }
+
+  /** Notification threads; unread only unless `all`. Pass `ifModifiedSince` to get a free 304. */
+  listNotifications<T>(opts: { all?: boolean; perPage?: number; page?: number; ifModifiedSince?: string } = {}) {
+    const q = `?per_page=${opts.perPage ?? 50}${opts.page ? `&page=${opts.page}` : ''}${opts.all ? '&all=true' : ''}`;
+    return this.getRaw<T[]>(`/notifications${q}`, opts.ifModifiedSince ? { 'If-Modified-Since': opts.ifModifiedSince } : {});
+  }
+
+  markThreadRead(id: string) {
+    return this.requestVoid('PATCH', `/notifications/threads/${encodeURIComponent(id)}`);
+  }
+
+  /** "Done" on github.com: removes the thread from the inbox. */
+  markThreadDone(id: string) {
+    return this.requestVoid('DELETE', `/notifications/threads/${encodeURIComponent(id)}`);
+  }
+
+  /** Stops notifications for this thread until you are @mentioned or participate again. */
+  muteThread(id: string) {
+    return this.requestVoid('PUT', `/notifications/threads/${encodeURIComponent(id)}/subscription`, { ignored: true });
+  }
+
+  /** Marks every notification up to now as read (optionally in one repo). */
+  markAllRead(repo?: string) {
+    const body = { last_read_at: new Date().toISOString(), read: true };
+    return this.requestVoid('PUT', repo ? `/repos/${repo}/notifications` : '/notifications', body);
+  }
+
+  /** GET an absolute api.github.com URL from a notification (subject or latest comment). */
+  getUrl<T>(url: string) {
+    if (!url.startsWith(API + '/')) throw new GitHubError('Unexpected API URL', 400);
+    return this.request<T>('GET', url.slice(API.length));
+  }
+
+  private async requestVoid(method: string, path: string, body?: unknown): Promise<void> {
+    const res = await fetch(API + path, {
+      method,
+      headers: {
+        Accept: 'application/vnd.github+json',
+        Authorization: `Bearer ${this.token}`,
+        'X-GitHub-Api-Version': '2022-11-28',
+        ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+      },
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+      cache: 'no-store',
+    });
+    if (!res.ok) throw new GitHubError(`GitHub API error ${res.status}`, res.status);
   }
 
   private repoPath(ref: IssueRef) {

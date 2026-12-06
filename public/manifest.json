@@ -2,21 +2,53 @@
   "manifest_version": 3,
   "name": "GitHub Issues Plus",
   "version": "0.1.0",
-  "description": "Jira-style inline editing for GitHub issues and comments, with fast checklists.",
+  "description": "Jira-style inline editing, checklists and focused notifications for GitHub issues.",
   "minimum_chrome_version": "111",
-  "permissions": ["storage"],
-  "host_permissions": ["https://api.github.com/*"],
-  "background": { "service_worker": "background.js", "type": "module" },
+  "permissions": [
+    "storage",
+    "alarms",
+    "notifications"
+  ],
+  "host_permissions": [
+    "https://api.github.com/*"
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
   "content_scripts": [
     {
-      "matches": ["https://github.com/*"],
-      "js": ["content.js"],
+      "matches": [
+        "https://github.com/*"
+      ],
+      "js": [
+        "content.js"
+      ],
       "run_at": "document_idle"
     }
   ],
   "web_accessible_resources": [
-    { "resources": ["lazy/*"], "matches": ["https://github.com/*"] }
+    {
+      "resources": [
+        "lazy/*"
+      ],
+      "matches": [
+        "https://github.com/*"
+      ]
+    }
   ],
   "options_page": "options.html",
-  "action": { "default_popup": "popup.html", "default_title": "GitHub Issues Plus" }
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "GitHub Issues Plus",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "48": "icons/icon-48.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon-16.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  }
 }

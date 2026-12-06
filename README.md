@@ -16,6 +16,7 @@ A Chrome extension that makes editing GitHub issues feel like Jira:
 - **Rich new-comment box**: the "Add a comment" box gets the same live editor and checklists. GitHub's Comment button, uploads and drafts keep working (switch off in options, or per box with *Use plain markdown*).
 - **Comments / History tabs**: the timeline is split into *All*, *Comments* and *History* tabs, like Jira. Choose which tab issues open on in options (Comments by default, or *Last used tab*). Links to a comment always show it.
 - **Inline title editing**: click the title to rename the issue.
+- **Focused notifications**: a bell in GitHub's header, a badge on the toolbar icon and desktop alerts. A **Direct** tab holds what's about you (assigned, review requested, @mentions, activity on your issues and PRs, replies in threads you joined; each kind can be switched off in options). A quiet **Watching** tab holds the rest. CI runs and bot activity are filtered out by default, and you can mute a repository from the panel. Each row shows who did what (*@alice: looks good…*) and opens on that comment.
 - **Sidebar quick edit**: one keyboard-driven popover for labels, assignees and milestone (on issue pages; in Projects, GitHub's panel sidebar already covers this).
 
 ## Install (development)
@@ -32,6 +33,8 @@ Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** 
 
 The options page opens on first install. Create a [fine-grained personal access token](https://github.com/settings/personal-access-tokens/new) with **Issues: Read and write** for the repositories you want to edit, then paste it in. The token is stored only in `chrome.storage.local`. Only the service worker reads it, and it is sent only to `api.github.com`.
 
+**Notifications** need a second token, because GitHub's notifications API doesn't accept fine-grained tokens. [Create a classic token](https://github.com/settings/tokens/new?scopes=notifications&description=GitHub%20Issues%20Plus%20notifications) with only the **notifications** scope; it can't read or change code or issues. It's stored the same way. Comment details for private repos come from your fine-grained token, so they show for repos that token covers. If your organization uses SAML single sign-on, authorize the classic token for it on GitHub.
+
 ## Keyboard shortcuts in the editor
 
 | Keys | Action |
@@ -45,7 +48,9 @@ The options page opens on first install. Create a [fine-grained personal access 
 
 ## Page speed
 
-Only `content.js` (~8 KB gzipped, with a build-time budget of 12 KB) loads on GitHub pages, and it makes **no API calls** on page load. The one exception is opening an issue in a Projects panel, which fetches that description so clicking into it is instant.
+Only `content.js` (~9 KB gzipped, with a build-time budget of 12 KB) loads on GitHub pages, and it makes **no API calls** on page load. The one exception is opening an issue in a Projects panel, which fetches that description so clicking into it is instant.
+
+Notifications are polled by the service worker, not by pages: once a minute (or GitHub's `X-Poll-Interval`) with `If-Modified-Since`, so an unchanged inbox costs one free `304` per minute. Opening a GitHub page or the panel asks for a refresh at most every 20 seconds. Comment details are fetched once per changed unread thread (up to 10 per poll). The bell's count comes from a small storage key, and the panel itself (~8 KB gzipped) loads on first click.
 
 - It uses no framework. It runs one debounced `MutationObserver` and a few delegated listeners on `window`.
 - It writes to the DOM only when something changed.

@@ -1,3 +1,5 @@
+import type { NotifPrefs } from './notifications';
+
 export interface Settings {
   clickToEdit: boolean;
   progressBar: boolean;
@@ -8,6 +10,14 @@ export interface Settings {
   activityTabs: boolean;
   /** Tab shown when an issue opens; 'last' reopens whichever tab was used last. */
   defaultActivityTab: 'comments' | 'all' | 'history' | 'last';
+  notifications: boolean;
+  /** Which kinds of notification go to the Direct tab (the rest go to Watching). */
+  notifDirect: NotifPrefs['direct'];
+  notifShowCI: boolean;
+  notifHideBots: boolean;
+  notifDesktop: boolean;
+  notifHideGitHubInbox: boolean;
+  mutedRepos: string[];
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -19,7 +29,18 @@ export const DEFAULT_SETTINGS: Settings = {
   richComposer: true,
   activityTabs: true,
   defaultActivityTab: 'comments',
+  notifications: true,
+  notifDirect: { assigned: true, mentions: true, owned: true, replies: true },
+  notifShowCI: false,
+  notifHideBots: true,
+  notifDesktop: true,
+  notifHideGitHubInbox: false,
+  mutedRepos: [],
 };
+
+export function notifPrefs(s: Settings): NotifPrefs {
+  return { direct: s.notifDirect, showCI: s.notifShowCI, hideBots: s.notifHideBots, mutedRepos: s.mutedRepos };
+}
 
 export async function getToken(): Promise<string | null> {
   const { token } = await chrome.storage.local.get('token');
@@ -29,6 +50,17 @@ export async function getToken(): Promise<string | null> {
 export async function setToken(token: string | null): Promise<void> {
   if (token) await chrome.storage.local.set({ token });
   else await chrome.storage.local.remove('token');
+}
+
+/** Classic token with only the `notifications` scope (the notifications API rejects fine-grained tokens). */
+export async function getNotifToken(): Promise<string | null> {
+  const { notifToken } = await chrome.storage.local.get('notifToken');
+  return typeof notifToken === 'string' && notifToken ? notifToken : null;
+}
+
+export async function setNotifToken(token: string | null): Promise<void> {
+  if (token) await chrome.storage.local.set({ notifToken: token });
+  else await chrome.storage.local.remove('notifToken');
 }
 
 export async function getSettings(): Promise<Settings> {
