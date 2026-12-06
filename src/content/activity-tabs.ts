@@ -13,12 +13,14 @@ const COMMENT = '[data-testid^="comment-viewer-outer-box-"]';
 const COMMENTS_HEADER = '[data-testid="issue-comments-header"]';
 const COMMENTS_CONTAINER = '[data-testid="issue-viewer-comments-container"]';
 const STORAGE_KEY = 'gipActivityTab';
+/** Set on the issue's own timeline, so GitHub's Activity side panel (same markup) is never filtered. */
+const MAIN = 'data-gip-timeline';
 const LABELS: Record<ActivityTab, string> = { all: 'All', comments: 'Comments', history: 'History' };
 const ORDER: ActivityTab[] = ['all', 'comments', 'history'];
 
 export const ACTIVITY_TABS_CSS = `
-html[data-gip-tab="comments"] ${TIMELINE}>li:not(:has(${COMMENT})),
-html[data-gip-tab="history"] ${TIMELINE}>li:has(${COMMENT}){display:none!important}
+html[data-gip-tab="comments"] ${TIMELINE}[${MAIN}]>li:not(:has(${COMMENT})),
+html[data-gip-tab="history"] ${TIMELINE}[${MAIN}]>li:has(${COMMENT}){display:none!important}
 .gip-activity{margin:8px 0 16px;font:14px/20px var(--fontStack-sansSerif,-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans",Helvetica,Arial,sans-serif)}
 .gip-tabs{display:flex;gap:8px;border-bottom:1px solid var(--borderColor-muted,#d1d9e0b3)}
 .gip-tab{position:relative;display:inline-flex;align-items:center;gap:6px;margin:0 0 -1px;padding:6px 8px 10px;border:0;border-radius:6px 6px 0 0;background:none;color:var(--fgColor-default,#1f2328);font:inherit;cursor:pointer}
@@ -100,8 +102,21 @@ function buildBar(): HTMLElement {
 }
 
 /** Puts the bar in place (once per timeline), updates counts and applies the filter. Cheap; runs on every scan. */
+/**
+ * The issue's own timeline. GitHub's Activity side panel renders another one with the same
+ * test id (and comes first in the DOM), so prefer the one in the comments container and
+ * never pick one inside a side panel / sidebar.
+ */
+function mainTimeline(): HTMLElement | null {
+  const inComments = document.querySelector<HTMLElement>(`${COMMENTS_CONTAINER} ${TIMELINE}`);
+  if (inComments) return inComments;
+  return [...document.querySelectorAll<HTMLElement>(TIMELINE)].find((t) => !t.closest('[class*="SidePanel"], [class*="SidebarWrapper"], aside')) ?? null;
+}
+
 export function syncActivityTabs(enabled: boolean) {
-  const timeline = document.querySelector<HTMLElement>(TIMELINE);
+  const timeline = mainTimeline();
+  for (const t of document.querySelectorAll(`[${MAIN}]`)) if (t !== timeline) t.removeAttribute(MAIN);
+  if (timeline && enabled && !timeline.hasAttribute(MAIN)) timeline.setAttribute(MAIN, '');
   let bar = document.querySelector<HTMLElement>('.gip-activity');
   if (!enabled || !timeline) {
     bar?.remove();

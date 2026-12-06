@@ -175,6 +175,18 @@ try {
     assert.equal(await page.locator('#c2 .markdown-body').getAttribute('data-gip-target'), '2003');
   });
 
+  await step("Activity tabs filter the issue timeline but never GitHub's Activity panel", async () => {
+    await page.locator('.gip-tab[data-tab="comments"][aria-selected="true"]').waitFor({ timeout: 3000 });
+    assert.equal((await page.locator('.gip-tab[data-tab="comments"]').textContent()).trim(), 'Comments1');
+    assert.equal(await page.locator('.tl-event').isVisible(), false);
+    assert.equal(await page.locator('.tl-comment').isVisible(), true);
+    assert.equal(await page.locator('.panel-event').first().isVisible(), true);
+    await page.click('.gip-tab[data-tab="history"]');
+    assert.equal(await page.locator('.tl-comment').isVisible(), false);
+    assert.equal(await page.locator('.panel-event').nth(1).isVisible(), true);
+    await page.click('.gip-tab[data-tab="comments"]');
+  });
+
   await step('progress bar shows 1 / 2 done', async () => {
     await page.locator('.gip-progress-label', { hasText: '1 / 2 done' }).waitFor({ timeout: 3000 });
   });

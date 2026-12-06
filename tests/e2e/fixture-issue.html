@@ -19,6 +19,13 @@
     <a id="AppHeader-notifications-button" href="/notifications" aria-label="You have unread notifications">Inbox</a>
   </header>
   <div class="layout">
+    <!-- GitHub's Activity side panel renders the same timeline markup, earlier in the DOM -->
+    <aside class="SidePanel__abc">
+      <ul data-testid="issue-timeline-container">
+        <li class="panel-event">panel: me added the bug label</li>
+        <li class="panel-event">panel: me closed this</li>
+      </ul>
+    </aside>
     <main>
       <h1><bdi data-testid="issue-title">Improve onboarding</bdi> <span>#1</span></h1>
       <div data-testid="issue-viewer-issue-container" class="comment">
@@ -42,6 +49,13 @@
         <div><div class="markdown-body"><p>Someone else wrote this</p></div></div>
       </div>
       <form><div class="markdown-body js-preview-body">Comment preview</div></form>
+      <!-- Issue timeline (Activity tabs filter this one) -->
+      <div data-testid="issue-viewer-comments-container">
+        <ul data-testid="issue-timeline-container">
+          <li class="tl-event">me added the bug label</li>
+          <li class="tl-comment"><div data-testid="comment-viewer-outer-box-9">a timeline comment</div></li>
+        </ul>
+      </div>
     </main>
     <aside data-testid="issue-viewer-metadata-pane">
       <h3>Assignees</h3><p>No one assigned</p>
