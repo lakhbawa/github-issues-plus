@@ -74,7 +74,7 @@ function scan() {
     injectStyle('gip-bell-css', BELL_CSS + (settings.notifHideGitHubInbox ? HIDE_GITHUB_INBOX_CSS : ''));
     ensureBell((bell) => void loadNotifications().then((m) => m.toggleNotifPanel(bell)));
   }
-  if (settings.notifications && location.pathname.startsWith('/notifications') && document.querySelector('li.notifications-list-item:not([data-gip-inbox])')) {
+  if (settings.notifications && /^\/notifications\/?$/.test(location.pathname) && (document.querySelector('li.notifications-list-item:not([data-gip-inbox])') || !document.querySelector('.gip-nf'))) {
     void loadInbox().then((m) => {
       injectStyle('gip-inbox-css', m.INBOX_CSS);
       m.enhanceInbox(notifPrefs(settings));

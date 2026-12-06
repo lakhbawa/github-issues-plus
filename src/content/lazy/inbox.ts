@@ -6,8 +6,9 @@
  * - rows that are about you (the Direct kinds chosen in options) get an accent bar.
  */
 import { classify, type NotifPrefs } from '../../lib/notifications';
+import { ensureFilterBar, FILTERS_CSS } from './inbox-filters';
 
-export const INBOX_CSS = `
+export const INBOX_CSS = FILTERS_CSS + `
 .gip-inbox-direct{box-shadow:inset 3px 0 0 var(--borderColor-accent-emphasis,#0969da)}
 .gip-inbox-direct .markdown-title{font-weight:600}
 .gip-inbox-dup{display:none!important}
@@ -80,6 +81,7 @@ function collapse(list: Element) {
 }
 
 export function enhanceInbox(prefs: NotifPrefs) {
+  ensureFilterBar();
   const fresh = document.querySelectorAll<HTMLElement>(`${ROW}:not([data-gip-inbox])`);
   if (!fresh.length) return;
   const lists = new Set<Element>();
