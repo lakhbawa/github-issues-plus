@@ -29,30 +29,33 @@ Every feature can be switched on or off in the extension's options.
 
 ## Install
 
-The extension is not in the Chrome Web Store yet, so you build it from source and load it yourself. This takes about two minutes.
+The extension isn't in the Chrome Web Store yet. You load it yourself, which takes about a minute. It works in Google Chrome (version 111 or newer) and Microsoft Edge.
 
-**You need:** [Node.js](https://nodejs.org/) 20 or newer, [Git](https://git-scm.com/), and Google Chrome (version 111 or newer) or Microsoft Edge.
+### Download (easiest)
 
-1. Download and build it:
+1. Go to the [**latest release**](https://github.com/lakhbawa/github-issues-plus/releases/latest) and download **`github-issues-plus-vX.Y.Z.zip`**.
+2. Unzip it somewhere you'll keep it, for example `Documents/github-issues-plus`. The browser loads the extension from this folder, so don't delete it.
+3. Open the extensions page:
+   - **Chrome:** `chrome://extensions`
+   - **Edge:** `edge://extensions`
+4. Turn on **Developer mode** (top right in Chrome, left sidebar in Edge).
+5. Click **Load unpacked** and choose the unzipped folder: the one that contains `manifest.json`.
+6. Optional: pin it from the puzzle-piece icon in the toolbar.
 
-   ```bash
-   git clone https://github.com/lakhbawa/github-issues-plus.git
-   cd github-issues-plus
-   npm install
-   npm run build
-   ```
+**To update:** download the new zip and unzip it into the same folder, replacing the old files. Then click the reload ↻ button on the extension's card on the extensions page. Your settings and token are kept.
 
-   This creates a `dist/` folder.
+### Build from source
 
-2. Load it into your browser:
-   - **Chrome:** open `chrome://extensions`
-   - **Edge:** open `edge://extensions`
+**You need:** [Node.js](https://nodejs.org/) 20 or newer and [Git](https://git-scm.com/).
 
-   Turn on **Developer mode**, click **Load unpacked**, and choose the `dist/` folder.
+```bash
+git clone https://github.com/lakhbawa/github-issues-plus.git
+cd github-issues-plus
+npm install
+npm run build
+```
 
-3. Pin it (optional): click the puzzle-piece icon in the toolbar and pin **GitHub Issues Plus**.
-
-**To update later:** run `git pull` and `npm run build`, then click the reload ↻ button on the extension's card on the extensions page.
+Then load the `dist/` folder with **Load unpacked**, as in steps 3–5 above. To update, run `git pull` and `npm run build`, then click reload ↻ on the extension's card.
 
 ---
 
@@ -231,6 +234,12 @@ npm test            # unit tests (Vitest)
 npm run typecheck   # TypeScript
 npm run e2e         # end-to-end: built extension in Chromium against fixture pages and a mock API (needs Playwright)
 ```
+
+### Releasing
+
+Every push to `main` publishes a release automatically. Changes that touch only the README or `docs/` don't. The **Release** workflow typechecks, runs the tests, builds and zips the extension (`npm run package`), and publishes a GitHub Release with the zip attached.
+
+Versions come from `public/manifest.json`. The first release of `0.1.0` is `v0.1.0`, and each later push bumps the patch number: `v0.1.1`, `v0.1.2`, and so on. To start a new series, raise the version in `public/manifest.json` (and `package.json`), for example to `0.2.0`. The **CI** workflow runs the same checks on pull requests.
 
 ### Project layout
 

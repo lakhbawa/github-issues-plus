@@ -1,0 +1,73 @@
+name: Release
+
+# Every push to main (except docs-only changes) publishes a GitHub Release with a
+# ready-to-load zip. The version comes from public/manifest.json (X.Y.Z): the first release of
+# X.Y.Z uses it as is, later ones bump the patch number (X.Y.Z+1, ...). Raise the version in
+# the manifest to start a new minor or major series.
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+
+      - name: Pick the version
+        id: version
+        run: |
+          BASE=$(node -p "require('./public/manifest.json').version")
+          IFS=. read -r MAJ MIN PAT <<< "$BASE"
+          PAT=${PAT:-0}
+          # Highest patch already released in this X.Y series.
+          LAST=$(git tag -l "v$MAJ.$MIN.*" | sed -E "s/^v$MAJ\.$MIN\.//" | grep -E '^[0-9]+$' | sort -n | tail -1 || true)
+          if [ -z "$LAST" ]; then NEXT=$PAT; elif [ "$PAT" -gt "$LAST" ]; then NEXT=$PAT; else NEXT=$((LAST + 1)); fi
+          echo "version=$MAJ.$MIN.$NEXT" >> "$GITHUB_OUTPUT"
+          echo "Releasing v$MAJ.$MIN.$NEXT"
+
+      - name: Build and zip
+        run: node scripts/package.mjs --version "${{ steps.version.outputs.version }}"
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          TAG="v$VERSION"
+          ZIP="release/github-issues-plus-$TAG.zip"
+          cat > notes.md <<NOTES
+          ## Install
+
+          1. Download **github-issues-plus-$TAG.zip** below and unzip it.
+          2. Open \`chrome://extensions\` (Chrome) or \`edge://extensions\` (Edge) and turn on **Developer mode**.
+          3. Click **Load unpacked** and choose the unzipped folder.
+          4. The options page opens: connect a GitHub token (see [Set up](https://github.com/$GITHUB_REPOSITORY#set-up-one-time)).
+
+          **Updating:** unzip the new version into the same folder, replacing the old files, then click reload ↻ on the extension's card. Settings and token are kept.
+          NOTES
+          gh release create "$TAG" "$ZIP" \
+            --target "$GITHUB_SHA" \
+            --title "GitHub Issues Plus $TAG" \
+            --notes-file notes.md \
+            --generate-notes
