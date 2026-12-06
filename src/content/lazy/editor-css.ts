@@ -24,19 +24,21 @@ export const EDITOR_CSS = `
 .gip-prose>*:first-child{margin-top:0!important}
 .gip-shell{opacity:.55;cursor:progress;user-select:none;pointer-events:none}
 .gip-prose p.is-editor-empty:first-child::before{content:attr(data-placeholder);float:left;height:0;pointer-events:none;color:var(--fgColor-muted,#59636e)}
-.gip-prose ul[data-type="taskList"]{list-style:none;padding-left:0}
-.gip-prose ul[data-type="taskList"] ul[data-type="taskList"]{padding-left:1.5em;margin:2px 0 0}
-.gip-prose ul[data-type="taskList"] li{display:flex;align-items:flex-start;gap:8px;margin:2px 0}
-.gip-prose ul[data-type="taskList"] li>label{flex:0 0 auto;margin-top:.3em;user-select:none}
-.gip-prose ul[data-type="taskList"] li>label input{width:15px;height:15px;cursor:pointer;margin:0}
+/* Checklists: match GitHub's rendered task lists (21px line, li+li .25em gap from GitHub's own
+   .markdown-body rules, text at 28px with a 13px box hanging at ~8px, no strikethrough). */
+.gip-prose ul[data-type="taskList"]{list-style:none;padding-left:8px}
+.gip-prose ul[data-type="taskList"] ul[data-type="taskList"]{margin:0}
+.gip-prose ul[data-type="taskList"] li{display:flex;align-items:flex-start;gap:7px;margin:0}
+.gip-prose ul[data-type="taskList"] li+li{margin-top:.25em}
+.gip-prose ul[data-type="taskList"] li>label{flex:0 0 auto;display:flex;align-items:center;height:1.5em;margin:0;user-select:none}
+.gip-prose ul[data-type="taskList"] li>label input{width:13px;height:13px;margin:0;cursor:pointer}
 .gip-prose ul[data-type="taskList"] li>div{flex:1 1 auto;min-width:0}
 .gip-prose ul[data-type="taskList"] li>div>p{margin:0}
-.gip-prose ul[data-type="taskList"] li[data-checked="true"]>div>p{color:var(--fgColor-muted,#59636e);text-decoration:line-through}
 .gip-prose table{display:table}
 .gip-prose .selectedCell{background:var(--bgColor-accent-muted,#ddf4ff)}
 .gip-prose img{max-width:100%}
 .gip-prose img.ProseMirror-selectednode{outline:2px solid var(--borderColor-accent-emphasis,#0969da)}
-.gip-add-item{display:block;margin:-8px 0 12px 22px;padding:2px 6px;border:0;border-radius:6px;background:transparent;color:var(--fgColor-muted,#59636e);font:13px/20px var(--gip-font);cursor:pointer;opacity:.75}
+.gip-add-item{display:block;height:16px;margin:-14px 0 -2px 24px;padding:0 6px;border:0;border-radius:6px;background:transparent;color:var(--fgColor-muted,#59636e);font:12px/16px var(--gip-font);cursor:pointer;opacity:.7}
 .gip-add-item:hover{opacity:1;background:var(--control-transparent-bgColor-hover,#818b981a);color:var(--fgColor-accent,#0969da)}
 .gip-raw{display:block;box-sizing:border-box;width:100%;min-height:220px;padding:12px 16px;border:0;resize:vertical;outline:none;background:transparent;color:inherit;font:12px/1.6 var(--fontStack-monospace,ui-monospace,SFMono-Regular,Menlo,Consolas,monospace)}
 .gip-banner{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 16px;font-size:13px;background:var(--bgColor-attention-muted,#fff8c5);border-bottom:1px solid var(--borderColor-muted,#d1d9e0b3)}

@@ -26,6 +26,7 @@ renaming) were **not** exercised, to avoid changing real issues.
 | Rich composer only after focus | Mounts when the box nears the viewport |
 | Edit box not instant | Frame on click, caret at click point, prefetch on pane open / hover (120 ms) / press, parallel API calls, session-cached permissions, idle preload. Pane description: 770 ms → 37 ms to editable; uncached comment: frame in 2 ms, editable ~570 ms (network) |
 | Native GitHub look | Octicon toolbar, Primer tokens and button sizes, "Update comment" / "Update description", subtle hover with a pencil instead of the "Click to edit" pill |
+| Checklist items too far apart | Two causes. (1) Saving a checklist that follows a bullet list wrote both with `-`, so GitHub merged them into one *loose* list (16px paragraph gaps per item); lists that directly follow another now alternate `-`/`*`. A list mixing plain and checklist items was also mangled into an empty `- [ ]` plus `1.` list; it is now split. (2) Editor CSS gave items flex + 2px margins (27px pitch); now 25px, like GitHub's markdown rendering |
 | GitHub's own edit entry points | "… → Edit" (description and comments) and the title pencil open our editors |
 
 ## Open issues
