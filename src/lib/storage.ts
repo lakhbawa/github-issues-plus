@@ -5,6 +5,7 @@ export interface Settings {
   quickEdit: boolean;
   viewModeCheckboxes: boolean;
   richComposer: boolean;
+  activityTabs: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -14,6 +15,7 @@ export const DEFAULT_SETTINGS: Settings = {
   quickEdit: true,
   viewModeCheckboxes: true,
   richComposer: true,
+  activityTabs: true,
 };
 
 export async function getToken(): Promise<string | null> {

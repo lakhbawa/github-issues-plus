@@ -10,6 +10,7 @@ import { friendlyError, rpc, type BodyDoc, type EditTarget } from '../lib/messag
 import { DEFAULT_SETTINGS, getSettings, type Settings } from '../lib/storage';
 import { SEL, decodeTarget, encodeTarget, queryFirst, resolveTarget, targetKey, taskCheckboxes } from './dom';
 import { CORE_CSS, injectStyle, toast, upsertProgress } from './ui';
+import { ACTIVITY_TABS_CSS, loadActivityTab, syncActivityTabs } from './activity-tabs';
 
 type EditorModule = typeof import('./lazy/editor');
 type QuickEditModule = typeof import('./lazy/quick-edit');
@@ -61,6 +62,7 @@ function scan() {
   const current = parseIssueRef(location.href);
   if (!current) {
     ref = null;
+    syncActivityTabs(false);
     return;
   }
   // A Projects side panel can switch to another issue without a page load, and React may
@@ -75,6 +77,8 @@ function scan() {
   const changed = !ref || issueKey(ref) !== issueKey(current);
   ref = current;
   injectStyle('gip-core-css', CORE_CSS);
+  if (settings.activityTabs) injectStyle('gip-activity-css', ACTIVITY_TABS_CSS);
+  syncActivityTabs(settings.activityTabs);
   if (settings.clickToEdit || settings.richComposer) preloadEditorWhenIdle();
   // Opening an issue in the Projects pane is an explicit action: fetch its description now,
   // so clicking into it opens with the markdown already here.
@@ -442,6 +446,7 @@ function onFocusIn(e: FocusEvent) {
 
 async function init() {
   settings = await getSettings().catch(() => DEFAULT_SETTINGS);
+  if (settings.activityTabs) await loadActivityTab();
   window.addEventListener('click', onClick, true);
   window.addEventListener('pointerover', onPointerOver, { passive: true });
   window.addEventListener('focusin', onFocusIn, true);
@@ -450,6 +455,7 @@ async function init() {
   new MutationObserver(scheduleScan).observe(document.body, { childList: true, subtree: true });
   document.addEventListener('turbo:load', scheduleScan);
   window.addEventListener('popstate', scheduleScan);
+  window.addEventListener('hashchange', scheduleScan);
   scan();
 }
 
