@@ -3,6 +3,7 @@ import type { IssueRef } from '../lib/issue-context';
 import type { BodyDoc, RepoOptions, Request, Result } from '../lib/messaging';
 import { getToken } from '../lib/storage';
 import { act, poll, startNotifications, testNotifToken } from './notifications';
+import { clearIndex, searchGitHub, searchIssues } from './issue-index';
 
 const OPTIONS_TTL = 5 * 60 * 1000;
 const optionsCache = new Map<string, { at: number; data: RepoOptions }>();
@@ -105,6 +106,10 @@ async function handle(req: Request): Promise<unknown> {
     }
     case 'renderMarkdown':
       return (await client()).renderMarkdown(req.ref, req.text);
+    case 'issueSearch':
+      return searchIssues(req.q, req.repos);
+    case 'issueSearchGitHub':
+      return searchGitHub(req.q, req.repos);
     case 'notifRefresh':
       await poll(!!req.force);
       return true;
@@ -152,6 +157,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
     optionsCache.clear();
     sessionCache = null;
     void chrome.storage.session.remove(SESSION_KEY).catch(() => {});
+    void clearIndex();
   }
 });
 

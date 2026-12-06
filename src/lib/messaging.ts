@@ -1,6 +1,7 @@
 import type { IssueRef } from './issue-context';
 import type { Issue, IssuePatch, Label, Milestone, User } from './github-api';
 import type { NotifAction } from './notifications';
+import type { LocalSearch, SearchResult } from './issue-search';
 
 /** What a body editor edits: the issue description or one comment. */
 export type EditTarget = { kind: 'issue' } | { kind: 'comment'; id: number };
@@ -26,7 +27,9 @@ export type Request =
   | { type: 'openOptions' }
   | { type: 'notifRefresh'; force?: boolean }
   | { type: 'notifAction'; action: NotifAction }
-  | { type: 'testNotifToken'; token: string };
+  | { type: 'testNotifToken'; token: string }
+  | { type: 'issueSearch'; q: string; repos: string[] }
+  | { type: 'issueSearchGitHub'; q: string; repos: string[] };
 
 export interface RepoOptions {
   labels: Label[];
@@ -47,6 +50,8 @@ export type ResponseData = {
   notifRefresh: true;
   notifAction: true;
   testNotifToken: { login: string };
+  issueSearch: LocalSearch;
+  issueSearchGitHub: SearchResult[];
 };
 
 export type Result<T> = { ok: true; data: T } | { ok: false; error: string; status?: number };

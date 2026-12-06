@@ -7,10 +7,11 @@
 import { issueKey, parseIssueRef, type IssueRef } from '../lib/issue-context';
 import { findTasks, setTaskChecked } from '../lib/markdown/checklist';
 import { friendlyError, rpc, type BodyDoc, type EditTarget } from '../lib/messaging';
-import { DEFAULT_SETTINGS, getSettings, type Settings } from '../lib/storage';
+import { DEFAULT_SETTINGS, getSettings, notifPrefs, type Settings } from '../lib/storage';
 import { SEL, decodeTarget, encodeTarget, queryFirst, resolveTarget, targetKey, taskCheckboxes } from './dom';
 import { CORE_CSS, injectStyle, toast, upsertProgress } from './ui';
 import { BELL_CSS, ensureBell, HIDE_GITHUB_INBOX_CSS } from './bell';
+import { ensureFindBox, FIND_CSS } from './find-box';
 import { ACTIVITY_TABS_CSS, loadActivityTab, resetActivityTab, syncActivityTabs } from './activity-tabs';
 
 type EditorModule = typeof import('./lazy/editor');
@@ -37,6 +38,12 @@ function preloadEditorWhenIdle() {
 }
 
 const onProjectsPage = () => /^\/(?:users|orgs)\/[^/]+\/projects\//.test(location.pathname);
+type InboxModule = typeof import('./lazy/inbox');
+let inboxMod: Promise<InboxModule> | null = null;
+const loadInbox = () => (inboxMod ??= import(/* @vite-ignore */ chrome.runtime.getURL('lazy/inbox.js')));
+type SearchModule = typeof import('./lazy/search');
+let searchMod: Promise<SearchModule> | null = null;
+const loadSearch = () => (searchMod ??= import(/* @vite-ignore */ chrome.runtime.getURL('lazy/search.js')));
 type NotifModule = typeof import('./lazy/notifications');
 let notifMod: Promise<NotifModule> | null = null;
 const loadNotifications = () => (notifMod ??= import(/* @vite-ignore */ chrome.runtime.getURL('lazy/notifications.js')));
@@ -66,6 +73,16 @@ function scan() {
   if (settings.notifications) {
     injectStyle('gip-bell-css', BELL_CSS + (settings.notifHideGitHubInbox ? HIDE_GITHUB_INBOX_CSS : ''));
     ensureBell((bell) => void loadNotifications().then((m) => m.toggleNotifPanel(bell)));
+  }
+  if (settings.notifications && location.pathname.startsWith('/notifications') && document.querySelector('li.notifications-list-item:not([data-gip-inbox])')) {
+    void loadInbox().then((m) => {
+      injectStyle('gip-inbox-css', m.INBOX_CSS);
+      m.enhanceInbox(notifPrefs(settings));
+    });
+  }
+  if (settings.issueSearch) {
+    injectStyle('gip-find-css', FIND_CSS);
+    ensureFindBox((host, text) => void loadSearch().then((m) => m.mountSearch(host, text)));
   }
   const current = parseIssueRef(location.href);
   if (!current) {

@@ -28,3 +28,9 @@ body.popup.has-notifs{width:440px}
 .popup-notifs{display:flex;flex-direction:column;height:580px}
 .popup-notifs>.gipn{flex:1;max-height:none}
 .popup-notifs .popup-status{border-top:1px solid var(--border)}
+.popup-search{padding:12px 16px 4px}
+.popup-search.has-query{display:flex;flex-direction:column;flex:1;min-height:0;padding-bottom:0}
+.popup-search.has-query .gips{flex:1}
+.popup-search .gips-drop{margin:8px -16px 0;border-top:1px solid var(--border)}
+.popup-search .gips-foot--idle{border:0;padding:6px 2px 0}
+main.popup-searching{display:flex;flex-direction:column;height:560px;padding:0}

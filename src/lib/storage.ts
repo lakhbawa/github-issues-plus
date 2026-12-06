@@ -10,6 +10,7 @@ export interface Settings {
   activityTabs: boolean;
   /** Tab shown when an issue opens; 'last' reopens whichever tab was used last. */
   defaultActivityTab: 'comments' | 'all' | 'history' | 'last';
+  issueSearch: boolean;
   notifications: boolean;
   /** Which kinds of notification go to the Direct tab (the rest go to Watching). */
   notifDirect: NotifPrefs['direct'];
@@ -29,6 +30,7 @@ export const DEFAULT_SETTINGS: Settings = {
   richComposer: true,
   activityTabs: true,
   defaultActivityTab: 'comments',
+  issueSearch: true,
   notifications: true,
   notifDirect: { assigned: true, mentions: true, owned: true, replies: true },
   notifShowCI: false,

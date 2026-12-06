@@ -2,6 +2,8 @@ import { render } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { rpc } from '../lib/messaging';
 import { getSettings } from '../lib/storage';
+import { repoFromUrl, type SearchResult } from '../lib/issue-search';
+import { IssueSearch, SEARCH_CSS } from '../ui/issue-search';
 import { NotificationsPanel, PANEL_CSS } from '../ui/notifications-panel';
 
 function Status() {
@@ -34,34 +36,53 @@ function Status() {
   );
 }
 
-function Popup({ notifications }: { notifications: boolean }) {
+/** Search on top; while there's a query its results replace the rest of the popup. */
+function Popup({ notifications, search }: { notifications: boolean; search: boolean }) {
+  const [tab, setTab] = useState<chrome.tabs.Tab | null>(null);
+  const [query, setQuery] = useState('');
+  useEffect(() => {
+    // activeTab: the popup may read the URL of the tab it was opened from.
+    chrome.tabs.query({ active: true, currentWindow: true }).then(([t]) => setTab(t ?? null));
+  }, []);
+  const here = tab?.url ? repoFromUrl(tab.url) : null;
+
+  const openUrl = (url: string, newTab: boolean) => {
+    // Reuse the current tab when it's already GitHub; otherwise keep the user's page.
+    if (!newTab && tab?.id && tab.url?.startsWith('https://github.com/')) void chrome.tabs.update(tab.id, { url });
+    else void chrome.tabs.create({ url, active: !newTab });
+    if (!newTab) window.close();
+  };
+  const openIssue = (r: SearchResult, newTab: boolean) => openUrl(`https://github.com/${r.repo}/${r.p ? 'pull' : 'issues'}/${r.n}`, newTab);
+
+  const searchBox = search && tab !== null && (
+    <div class={`popup-search${query ? ' has-query' : ''}`}>
+      <IssueSearch repos={here ? [here] : []} onOpen={openIssue} onQuery={setQuery} autoFocus onEscape={() => window.close()} />
+    </div>
+  );
+
   if (!notifications) {
     return (
-      <main>
-        <h1>GitHub Issues Plus</h1>
-        <Status />
-        <p class="muted small">Tip: click any issue description or comment to edit it.</p>
+      <main class={query ? 'popup-searching' : ''}>
+        {!query && <h1>GitHub Issues Plus</h1>}
+        {searchBox}
+        {!query && <Status />}
+        {!query && <p class="muted small">Tip: click any issue description or comment to edit it.</p>}
       </main>
     );
   }
-  const open = (url: string, newTab: boolean) => {
-    void chrome.tabs.create({ url, active: !newTab });
-    if (!newTab) window.close();
-  };
   return (
     <div class="popup-notifs">
-      <NotificationsPanel onOpen={open} onClose={() => window.close()} />
-      <Status />
+      {searchBox}
+      {!query && <NotificationsPanel onOpen={openUrl} onClose={() => window.close()} />}
+      {!query && <Status />}
     </div>
   );
 }
 
 getSettings().then((s) => {
-  if (s.notifications) {
-    document.body.classList.add('has-notifs');
-    const style = document.createElement('style');
-    style.textContent = PANEL_CSS;
-    document.head.appendChild(style);
-  }
-  render(<Popup notifications={s.notifications} />, document.getElementById('app')!);
+  if (s.notifications || s.issueSearch) document.body.classList.add('has-notifs');
+  const style = document.createElement('style');
+  style.textContent = (s.notifications ? PANEL_CSS : '') + (s.issueSearch ? SEARCH_CSS : '');
+  document.head.appendChild(style);
+  render(<Popup notifications={s.notifications} search={s.issueSearch} />, document.getElementById('app')!);
 });

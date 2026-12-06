@@ -16,6 +16,8 @@ A Chrome extension that makes editing GitHub issues feel like Jira:
 - **Rich new-comment box**: the "Add a comment" box gets the same live editor and checklists. GitHub's Comment button, uploads and drafts keep working (switch off in options, or per box with *Use plain markdown*).
 - **Comments / History tabs**: the timeline is split into *All*, *Comments* and *History* tabs, like Jira. Choose which tab issues open on in options (Comments by default, or *Last used tab*). Links to a comment always show it.
 - **Inline title editing**: click the title to rename the issue.
+- **Find any issue instantly**: a *Find issue by title or #number* box on repo Issues lists, Projects boards and at the top of the toolbar popup. Type `232`, `#232`, `castkro#232`, a ticket key like `CK-105`, or a few words of the title in any order. Results update on every keystroke (1–10 ms), forgive typos, rank the current repo first, and are followed by GitHub's own search for matches in bodies and comments. On a Projects board, choosing a result opens it in the side panel. It covers the repos your token can access: each is indexed (titles and numbers only) the first time it's searched, then kept fresh with small incremental updates.
+- **Tidier notifications inbox**: on github.com/notifications, runs of identical rows (like 17 copies of the same failed CI run) collapse into one, with *Select all* to clear them with GitHub's own Done button. Rows that are about you get an accent bar.
 - **Focused notifications**: a bell in GitHub's header, a badge on the toolbar icon and desktop alerts. A **Direct** tab holds what's about you (assigned, review requested, @mentions, activity on your issues and PRs, replies in threads you joined; each kind can be switched off in options). A quiet **Watching** tab holds the rest. CI runs and bot activity are filtered out by default, and you can mute a repository from the panel. Each row shows who did what (*@alice: looks good…*) and opens on that comment.
 - **Sidebar quick edit**: one keyboard-driven popover for labels, assignees and milestone (on issue pages; in Projects, GitHub's panel sidebar already covers this).
 
@@ -48,7 +50,7 @@ The options page opens on first install. Create a [fine-grained personal access 
 
 ## Page speed
 
-Only `content.js` (~9 KB gzipped, with a build-time budget of 12 KB) loads on GitHub pages, and it makes **no API calls** on page load. The one exception is opening an issue in a Projects panel, which fetches that description so clicking into it is instant.
+Only `content.js` (~10 KB gzipped, with a build-time budget of 12 KB) loads on GitHub pages, and it makes **no API calls** on page load. The one exception is opening an issue in a Projects panel, which fetches that description so clicking into it is instant.
 
 Notifications are polled by the service worker, not by pages: once a minute (or GitHub's `X-Poll-Interval`) with `If-Modified-Since`, so an unchanged inbox costs one free `304` per minute. Opening a GitHub page or the panel asks for a refresh at most every 20 seconds. Comment details are fetched once per changed unread thread (up to 10 per poll). The bell's count comes from a small storage key, and the panel itself (~8 KB gzipped) loads on first click.
 

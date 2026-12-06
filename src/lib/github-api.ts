@@ -47,6 +47,18 @@ export interface PullRequest extends Issue {
   state: string;
 }
 
+/** The issue fields the search index reads (the issues list also returns PRs). */
+export interface RawIssue {
+  number: number;
+  title: string;
+  state: string;
+  state_reason?: string | null;
+  updated_at: string;
+  labels?: (string | { name?: string })[];
+  draft?: boolean;
+  pull_request?: { merged_at?: string | null } | null;
+}
+
 export class GitHubError extends Error {
   constructor(message: string, public status: number) {
     super(message);
@@ -130,6 +142,29 @@ export class GitHubClient {
   markAllRead(repo?: string) {
     const body = { last_read_at: new Date().toISOString(), read: true };
     return this.requestVoid('PUT', repo ? `/repos/${repo}/notifications` : '/notifications', body);
+  }
+
+  /** Issues and PRs of a repo, most recently updated first; `since` returns only changes. */
+  listRepoIssues(owner: string, repo: string, opts: { since?: string; page?: number } = {}) {
+    const q = `?state=all&sort=updated&direction=desc&per_page=100&page=${opts.page ?? 1}${opts.since ? `&since=${encodeURIComponent(opts.since)}` : ''}`;
+    return this.request<RawIssue[]>('GET', `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/issues${q}`);
+  }
+
+  /** Repos this token can access, most recently pushed first (fine-grained: only granted repos). */
+  listMyRepos(perPage = 50) {
+    return this.request<{ full_name: string; pushed_at: string | null; has_issues?: boolean; archived?: boolean }[]>(
+      'GET',
+      `/user/repos?per_page=${perPage}&sort=pushed`,
+    );
+  }
+
+  /** GitHub issue search (titles, bodies and comments). */
+  async searchIssues(q: string, perPage = 15) {
+    const r = await this.request<{ items: (RawIssue & { repository_url: string })[] }>(
+      'GET',
+      `/search/issues?q=${encodeURIComponent(q)}&per_page=${perPage}`,
+    );
+    return r.items;
   }
 
   /** GET an absolute api.github.com URL from a notification (subject or latest comment). */

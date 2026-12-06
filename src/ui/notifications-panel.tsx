@@ -25,6 +25,7 @@ export const PANEL_CSS = `
 .gipn{--gipn-fg:var(--fgColor-default,var(--fg,#1f2328));--gipn-muted:var(--fgColor-muted,var(--muted,#59636e));--gipn-border:var(--borderColor-default,var(--border,#d1d9e0));--gipn-bg:var(--overlay-bgColor,var(--bgColor-default,var(--bg,#fff)));--gipn-hover:var(--bgColor-muted,#f6f8fa);--gipn-accent:var(--fgColor-accent,var(--accent,#0969da));
   display:flex;flex-direction:column;min-height:0;max-height:inherit;background:var(--gipn-bg);color:var(--gipn-fg);font:14px/20px var(--fontStack-sansSerif,-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans",Helvetica,Arial,sans-serif);text-align:left}
 .gipn *{box-sizing:border-box}
+.gipn section{margin:0;padding:0;border:0;border-radius:0}
 .gipn svg{display:block;fill:currentColor;flex:0 0 auto}
 .gipn-head{display:flex;align-items:center;gap:8px;padding:12px 16px 0}
 .gipn-head h2{flex:1;margin:0;font-size:16px;font-weight:600}
